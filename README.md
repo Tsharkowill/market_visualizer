@@ -20,19 +20,21 @@ The first chart proves the architecture end to end. It is not the complete visua
 
 ## Documents
 
+- `AGENTS.md` — coding-agent operating rules, stack defaults, and handoff format.
+- `docs/PRD.md` — product requirements and scope authority.
 - `docs/ARCHITECTURE.md` — system architecture, runtime boundaries, and data flow.
 - `docs/MODULES.md` — module responsibilities and dependency rules.
 - `docs/API_CONTRACTS.md` — API and schema principles.
 - `docs/DATA_MODEL.md` — asset, dataset, and application metadata concepts.
 - `docs/DEVELOPMENT_WORKFLOW.md` — single-agent development and review workflow.
+- `docs/discovery/MV-001-lake-discovery.md` — verified market-data lake structure and schema findings.
 - `tickets/backlog.md` — initial sequenced implementation backlog.
 
 ## Before implementation
 
-1. Add the accepted PRD as `docs/PRD.md` (or update references to its actual location).
-2. Confirm the real market-data lake path and inspect its directory/schema conventions.
-3. Review MV-001 before writing application code.
-4. Do not invent, reorganize, or migrate the existing data lake schema during initial setup.
+1. Review `AGENTS.md` and `docs/discovery/MV-001-lake-discovery.md` before writing application code.
+2. Confirm `uv`, Python 3.12, Node/npm, and Docker Compose are available locally.
+3. Do not invent, reorganize, or migrate the existing data lake schema during initial setup.
 
 ## Guiding principles
 

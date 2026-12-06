@@ -11,7 +11,7 @@ The API is a stable boundary between React and Python application services.
 - Add contract tests for important endpoints.
 - Treat breaking contract changes as deliberate changes requiring updates to both sides and tests.
 
-Select a compatible TypeScript generation tool during the foundation ticket. Keep the process reproducible and document the command.
+Use `scripts/export_openapi.py` to export FastAPI's OpenAPI schema offline and `openapi-typescript` to generate frontend TypeScript types (`frontend/src/api/generated.ts`). Keep the process reproducible and document the exact commands in `AGENTS.md`.
 
 ## 2. API conventions
 
@@ -42,31 +42,43 @@ Implement endpoints only when a feature ticket requires them.
 
 ## 4. Initial OHLCV response concept
 
-The first chart endpoint should accept a bounded request:
-- Canonical asset ID.
-- Dataset ID/provider where needed.
-- Start and end date.
-- Optional interval only if the source supports it.
-- Optional limit/pagination strategy where appropriate.
+The first chart endpoint (`GET /api/v1/assets/{asset_id}/ohlcv`) accepts a bounded request:
+- Canonical asset ID (`asset_id`, e.g., `yfinance:AAPL`, `yfinance:AAUC.TO` in Milestone 2; URL-encoded when needed).
+- Optional `dataset_id` (defaults to `yfinance-eq-ohlcv` for the first vertical slice).
+- Optional `start_date` and `end_date` (ISO `YYYY-MM-DD`, exchange-local trading dates; reject `start_date > end_date`).
+- Enforce a reasonable maximum bar bound (e.g., default full range up to `20000` daily rows; reject invalid limits).
 
-The response should include:
-- Canonical asset ID.
-- Dataset ID/source.
-- Timestamp/date.
-- Open, high, low, close, volume.
-- Currency/unit and interval/frequency metadata where known.
-- Relevant missing-data or coverage notes.
+The response includes:
+- `asset_id`, `provider_symbol`, `dataset_id`, `frequency` (`"1d"`), `price_adjustment` (`"split_and_dividend_adjusted"`), `currency` (when unambiguously known, e.g. `"CAD"` for `.TO`, else `null`), `exchange_timezone` (`"America/New_York"`).
+- `bars`: ordered ascending by `trading_date`, each containing:
+  - `trading_date` (ISO `YYYY-MM-DD`, derived via `("Date" AT TIME ZONE 'America/New_York')::DATE`)
+  - `open`, `high`, `low`, `close`, `volume`
+  - `dividends`, `stock_splits`
+- `coverage` / notes (e.g. `snapshot_date`, `row_count`, `truncated`).
 
-Do not assume all datasets share columns, currencies, frequencies, or timestamp conventions. The first endpoint supports only the verified existing OHLCV schema.
+Do not assume all datasets share columns, currencies, frequencies, or timestamp conventions. The first endpoint supports only the verified `yfinance-eq-ohlcv` schema from `docs/discovery/MV-001-lake-discovery.md`.
 
 ## 5. Error model
 
-Use a consistent structured error response. At minimum distinguish:
-- Invalid request/validation failure.
-- Unknown asset or dataset.
-- Requested data unavailable or outside coverage.
-- Unsupported operation.
-- Internal application failure.
+All `/api/v1` error responses use a consistent JSON envelope:
+
+```json
+{
+  "error": {
+    "code": "ASSET_NOT_FOUND",
+    "message": "Asset 'yfinance:UNKNOWN' was not found in dataset 'yfinance-eq-ohlcv'.",
+    "details": null
+  }
+}
+```
+
+Standard error codes and HTTP statuses:
+- `VALIDATION_ERROR` (`422` / `400`) — invalid query parameters, malformed date, `start_date > end_date`, invalid `asset_id` format.
+- `DATASET_NOT_FOUND` (`404`) — unknown dataset ID.
+- `ASSET_NOT_FOUND` (`404`) — unknown asset ID.
+- `DATA_UNAVAILABLE` (`404` or `503`) — dataset/lake unavailable or requested data has no valid snapshot.
+- `UNSUPPORTED_OPERATION` (`400` / `501`) — unsupported dataset or parameter combination.
+- `INTERNAL_ERROR` (`500`) — unexpected backend failure.
 
 Do not leak host filesystem paths, SQL text, secrets, or stack traces to the browser. Detailed exceptions belong in server logs.
 
