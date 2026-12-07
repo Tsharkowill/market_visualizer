@@ -35,7 +35,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 ## Milestone 1 — Application foundation
 
 ### MV-002 — Establish frontend and backend project tooling
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-001
 
 **Goal:** Create the minimal maintainable frontend/backend structure using the locked stack defaults in `AGENTS.md §5`.
@@ -60,7 +60,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Tests:** Backend health endpoint test (`pytest`); frontend smoke/render test with mocked health fetch (`vitest`); lint/format/typecheck passes on both sides.
 
 ### MV-003 — Add Docker Compose runtime and persistent configuration
-**Status:** TODO  
+**Status:** DONE
 **Dependencies:** MV-002
 
 **Goal:** Run the app using the intended local Docker deployment with read-only lake access and nginx API proxying.
@@ -84,7 +84,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Tests:** `docker compose config` validation; container health checks; manual verification of nginx `/api/v1/health` proxy, read-only lake mount, and `/data/app` persistence across container recreation.
 
 ### MV-004 — Establish typed API contract generation
-**Status:** TODO  
+**Status:** DONE
 **Dependencies:** MV-002
 
 **Goal:** Make backend Pydantic/OpenAPI definitions the single source of truth for frontend API types.
@@ -112,7 +112,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 ## Milestone 2 — Dataset catalog and data access
 
 ### MV-005 — Define initial dataset catalog models and metadata
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-001, MV-002
 
 **Goal:** Represent the verified `yfinance-eq-ohlcv` dataset in a structured catalog under `backend/src/market_visualizer/catalog/`.

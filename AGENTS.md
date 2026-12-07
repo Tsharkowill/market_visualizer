@@ -86,17 +86,19 @@ Use these defaults across `MV-002`–`MV-010` (do not swap tools without user ap
 
 | Check / Task | Command |
 |---|---|
-| Backend install / sync | `TBD (MV-002)` |
-| Backend dev server | `TBD (MV-002)` |
-| Backend tests | `TBD (MV-002)` |
-| Backend lint & format check | `TBD (MV-002)` |
-| Frontend install | `TBD (MV-002)` |
-| Frontend dev server | `TBD (MV-002)` |
-| Frontend tests | `TBD (MV-002)` |
-| Frontend typecheck & lint | `TBD (MV-002)` |
-| Export OpenAPI & generate TS types | `TBD (MV-004)` |
-| Check generated TS types are up to date | `TBD (MV-004)` |
-| Docker Compose config & startup | `TBD (MV-003)` |
+| Backend install / sync | `cd backend && uv sync --all-extras` |
+| Backend dev server | `cd backend && uv run uvicorn market_visualizer.main:app --host 0.0.0.0 --port 8000` |
+| Backend tests | `cd backend && uv run pytest -q` |
+| Backend lint & format check | `cd backend && uv run ruff check src/ tests/ && uv run ruff format --check src/ tests/` |
+| Frontend install | `cd frontend && npm install` |
+| Frontend dev server | `cd frontend && npm run dev` |
+| Frontend tests | `cd frontend && npm run test` |
+| Frontend typecheck & lint | `cd frontend && npm run typecheck && npm run lint` |
+| Export OpenAPI & generate TS types | `cd backend && uv run python ../scripts/export_openapi.py && cd ../frontend && npm run generate:types` |
+| Check generated TS types are up to date | `cd frontend && npm run check:types` |
+| Docker Compose config | `docker compose config` |
+| Docker Compose build & start | `docker compose up --build` |
+| Docker Compose stop | `docker compose down` |
 
 ## 8. Required Handoff Report Format
 
