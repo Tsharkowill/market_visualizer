@@ -4,7 +4,6 @@ All models use Pydantic v2 ``BaseModel`` with strict type validation.
 Physical filesystem paths are never exposed — only logical relative roots.
 """
 
-from datetime import date, datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator

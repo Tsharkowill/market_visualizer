@@ -132,7 +132,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Tests:** Unit tests (`pytest`) for valid metadata loading, schema/field validation failures, and logical-vs-physical path separation.
 
 ### MV-006 — Implement dataset discovery and validation
-**Status:** TODO  
+**Status:** DONE
 **Dependencies:** MV-005
 
 **Goal:** Inspect the configured lake against explicit catalog definitions and resolve each ticker's latest valid snapshot safely and fast.

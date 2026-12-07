@@ -41,7 +41,7 @@ YFINANCE_EQ_OHLCV: DatasetDefinition = DatasetDefinition(
         "timezone": "America/New_York",
         "trading_date_format": "YYYY-MM-DD",
     },
-    relative_root="yfinance/{TICKER}/ohlcv",
+    relative_root="yfinance/{TICKER}",
     provenance="yfinance",
     currency="USD",
     status="active",

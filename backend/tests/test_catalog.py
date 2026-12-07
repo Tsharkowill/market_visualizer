@@ -381,7 +381,7 @@ def test_no_physical_path_in_dataset_definition():
     assert not ds.relative_root.startswith("/")
     assert not ds.relative_root.startswith("\\")
     # The relative_root must contain a template placeholder
-    assert "{" in ds.relative_root or ds.relative_root.endswith("ohlcv")
+    assert "{" in ds.relative_root
     # Ensure no field in fields has a host path
     for field in ds.fields:
         assert not field.name.startswith("/")
@@ -500,3 +500,505 @@ class TestParquetSchemaValidation:
 
         pqf = pq.ParquetFile(str(pf))
         assert pqf.metadata.num_rows > 0
+
+
+# ===========================================================================
+# MV-006 — Discovery and validation tests
+# ===========================================================================
+
+
+class TestDiscoveryValidSnapshot:
+    """Catalog reports yfinance-eq-ohlcv availability with valid asset count."""
+
+    def test_valid_single_file(self, tmp_path: Path) -> None:
+        """A ticker with one valid parquet file is discovered as valid."""
+        lake_root = tmp_path / "lake"
+        ticker_dir = lake_root / "yfinance" / "AAPL"
+        date_dir = ticker_dir / "ohlcv" / "2025-01-01"
+        date_dir.mkdir(parents=True)
+
+        pf = date_dir / "ohlcv_AAPL_2025-01-01.parquet"
+        _make_parquet(
+            pf,
+            {
+                "Open": [100.0],
+                "High": [105.0],
+                "Low": [98.0],
+                "Close": [103.0],
+                "Volume": [1000000],
+                "Dividends": [0.0],
+                "Stock Splits": [0.0],
+                "Date": [1700000000000000000],
+            },
+            num_rows=100,
+        )
+
+        from market_visualizer.catalog.discovery import (
+            _cache,
+            _scan_ticker_directories,
+            discover_dataset,
+        )
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        ticker_infos, diagnostics = _scan_ticker_directories(lake_root, YFINANCE_EQ_OHLCV)
+
+        assert len(ticker_infos) == 1
+        assert ticker_infos[0].status.value == "valid"
+        assert ticker_infos[0].provider_symbol == "AAPL"
+        assert ticker_infos[0].asset_id == "yfinance:AAPL"
+        assert ticker_infos[0].latest_valid_snapshot is not None
+        assert ticker_infos[0].latest_valid_snapshot.row_count == 100
+        assert len(diagnostics) == 0
+
+        # Cached result via discover_dataset
+        _cache.clear()
+        result = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+        assert result.total_tickers_scanned == 1
+        assert result.valid_tickers == 1
+        assert result.empty_tickers == 0
+        assert result.snapshots_discovered == 1
+        assert "yfinance:AAPL" in result.assets
+        assert result.availability.value == "active"
+
+
+class TestDiscoveryMultiSnapshot:
+    """Multi-snapshot tickers resolve to the single latest valid snapshot."""
+
+    def test_multi_snapshot_selects_newest_valid(self, tmp_path: Path) -> None:
+        """Latest (newest-date) valid snapshot is selected over older ones."""
+        lake_root = tmp_path / "lake"
+        ticker_dir = lake_root / "yfinance" / "MSFT"
+
+        # Oldest snapshot: 2025-01-01 (100 rows)
+        date_dir_old = ticker_dir / "ohlcv" / "2025-01-01"
+        date_dir_old.mkdir(parents=True)
+        _make_parquet(
+            date_dir_old / "ohlcv_MSFT_2025-01-01.parquet",
+            {
+                "Open": [200.0],
+                "High": [210.0],
+                "Low": [195.0],
+                "Close": [208.0],
+                "Volume": [2000000],
+                "Dividends": [0.0],
+                "Stock Splits": [0.0],
+                "Date": [1700000000000000000],
+            },
+            num_rows=100,
+        )
+
+        # Middle snapshot: 2025-01-02 (150 rows)
+        date_dir_mid = ticker_dir / "ohlcv" / "2025-01-02"
+        date_dir_mid.mkdir(parents=True)
+        _make_parquet(
+            date_dir_mid / "ohlcv_MSFT_2025-01-02.parquet",
+            {
+                "Open": [205.0],
+                "High": [215.0],
+                "Low": [200.0],
+                "Close": [212.0],
+                "Volume": [1500000],
+                "Dividends": [0.0],
+                "Stock Splits": [0.0],
+                "Date": [1700000000000000000],
+            },
+            num_rows=150,
+        )
+
+        # Newest snapshot: 2025-01-03 (200 rows)
+        date_dir_new = ticker_dir / "ohlcv" / "2025-01-03"
+        date_dir_new.mkdir(parents=True)
+        _make_parquet(
+            date_dir_new / "ohlcv_MSFT_2025-01-03.parquet",
+            {
+                "Open": [210.0],
+                "High": [220.0],
+                "Low": [205.0],
+                "Close": [218.0],
+                "Volume": [1800000],
+                "Dividends": [0.0],
+                "Stock Splits": [0.0],
+                "Date": [1700000000000000000],
+            },
+            num_rows=200,
+        )
+
+        from market_visualizer.catalog.discovery import (
+            _scan_ticker_directories,
+        )
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        ticker_infos, _ = _scan_ticker_directories(lake_root, YFINANCE_EQ_OHLCV)
+
+        assert len(ticker_infos) == 1
+        info = ticker_infos[0]
+        assert info.status.value == "valid"
+        assert info.latest_valid_snapshot.snapshot_date == "2025-01-03"
+        assert info.latest_valid_snapshot.row_count == 200
+        assert len(info.all_snapshots) == 3
+        # Snapshots are ordered newest first
+        assert info.all_snapshots[0].snapshot_date == "2025-01-03"
+        assert info.all_snapshots[1].snapshot_date == "2025-01-02"
+        assert info.all_snapshots[2].snapshot_date == "2025-01-01"
+
+
+class TestDiscoveryEmptyPlaceholder:
+    """Newer 0-row placeholder files are skipped cleanly."""
+
+    def test_newer_empty_placeholder_fallback(self, tmp_path: Path) -> None:
+        """Empty placeholder in newer date falls back to older valid snapshot."""
+        lake_root = tmp_path / "lake"
+        ticker_dir = lake_root / "yfinance" / "AAPL"
+
+        # Older valid snapshot: 2025-01-01 (500 rows)
+        date_dir_old = ticker_dir / "ohlcv" / "2025-01-01"
+        date_dir_old.mkdir(parents=True)
+        _make_parquet(
+            date_dir_old / "ohlcv_AAPL_2025-01-01.parquet",
+            {
+                "Open": [150.0],
+                "High": [155.0],
+                "Low": [148.0],
+                "Close": [153.0],
+                "Volume": [5000000],
+                "Dividends": [0.0],
+                "Stock Splits": [0.0],
+                "Date": [1700000000000000000],
+            },
+            num_rows=500,
+        )
+
+        # Newer empty placeholder: 2025-01-03 (0 rows)
+        date_dir_new = ticker_dir / "ohlcv" / "2025-01-03"
+        date_dir_new.mkdir(parents=True)
+        table = pa.table({"__index_level_0__": pa.array([], type=pa.int64())})
+        pq.write_table(table, str(date_dir_new / "ohlcv_AAPL_2025-01-03.parquet"))
+
+        from market_visualizer.catalog.discovery import (
+            _cache,
+            _scan_ticker_directories,
+        )
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        ticker_infos, diagnostics = _scan_ticker_directories(lake_root, YFINANCE_EQ_OHLCV)
+
+        assert len(ticker_infos) == 1
+        info = ticker_infos[0]
+        assert info.status.value == "valid"
+        assert info.latest_valid_snapshot.snapshot_date == "2025-01-01"
+        assert info.latest_valid_snapshot.row_count == 500
+        assert len(info.all_snapshots) == 2
+
+        # The empty placeholder should appear in diagnostics
+        empty_diags = [d for d in diagnostics if d.reason == "EMPTY_PLACEHOLDER"]
+        assert len(empty_diags) == 1
+        assert empty_diags[0].ticker == "AAPL"
+        assert empty_diags[0].severity == "warning"
+
+        # Discovery result reflects the skipped placeholder
+        _cache.clear()
+        from market_visualizer.catalog.discovery import discover_dataset
+
+        result = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+        assert result.empty_placeholders_skipped == 1
+        assert result.valid_tickers == 1
+        assert result.total_tickers_scanned == 1
+
+
+class TestDiscoveryMissingColumns:
+    """Files missing required columns are flagged as invalid schema."""
+
+    def test_missing_required_columns(self, tmp_path: Path) -> None:
+        """Parquet with rows but missing OHLCV columns → invalid_schema."""
+        lake_root = tmp_path / "lake"
+        ticker_dir = lake_root / "yfinance" / "BAD"
+
+        date_dir = ticker_dir / "ohlcv" / "2025-01-01"
+        date_dir.mkdir(parents=True)
+
+        # Has rows but missing Open, High, Low, Close, Date
+        _make_parquet(
+            date_dir / "ohlcv_BAD_2025-01-01.parquet",
+            {
+                "Volume": [1000000],
+                "Price": [99.0],
+                "Name": ["BAD"],
+            },
+            num_rows=50,
+        )
+
+        from market_visualizer.catalog.discovery import (
+            _cache,
+            _scan_ticker_directories,
+        )
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        ticker_infos, diagnostics = _scan_ticker_directories(lake_root, YFINANCE_EQ_OHLCV)
+
+        assert len(ticker_infos) == 1
+        info = ticker_infos[0]
+        assert info.status.value == "no_valid_snapshot"
+        assert info.latest_valid_snapshot is None
+
+        # Should have an INVALID_SCHEMA diagnostic
+        invalid_diags = [d for d in diagnostics if d.reason == "INVALID_SCHEMA"]
+        assert len(invalid_diags) == 1
+        assert invalid_diags[0].ticker == "BAD"
+        assert invalid_diags[0].severity == "error"
+
+        # Discovery result
+        _cache.clear()
+        from market_visualizer.catalog.discovery import discover_dataset
+
+        result = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+        assert result.valid_tickers == 0
+        assert result.empty_tickers == 1
+        assert result.invalid_schemas_skipped == 1
+
+
+class TestDiscoveryTOAffix:
+    """TICKER and TICKER.TO resolve as distinct assets with verbatim provider_symbol."""
+
+    def test_dot_to_suffix_separation(self, tmp_path: Path) -> None:
+        """AAPL and AAPL.TO are distinct assets."""
+        lake_root = tmp_path / "lake"
+
+        for ticker in ["AAPL", "AAPL.TO"]:
+            ticker_dir = lake_root / "yfinance" / ticker
+            date_dir = ticker_dir / "ohlcv" / "2025-06-15"
+            date_dir.mkdir(parents=True)
+            _make_parquet(
+                date_dir / f"ohlcv_{ticker}_2025-06-15.parquet",
+                {
+                    "Open": [100.0],
+                    "High": [105.0],
+                    "Low": [98.0],
+                    "Close": [103.0],
+                    "Volume": [1000000],
+                    "Dividends": [0.0],
+                    "Stock Splits": [0.0],
+                    "Date": [1700000000000000000],
+                },
+                num_rows=50,
+            )
+
+        from market_visualizer.catalog.discovery import (
+            _cache,
+            _scan_ticker_directories,
+        )
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        ticker_infos, _ = _scan_ticker_directories(lake_root, YFINANCE_EQ_OHLCV)
+
+        assert len(ticker_infos) == 2
+
+        aapl = next(t for t in ticker_infos if t.provider_symbol == "AAPL")
+        aapl_to = next(t for t in ticker_infos if t.provider_symbol == "AAPL.TO")
+
+        assert aapl.asset_id == "yfinance:AAPL"
+        assert aapl_to.asset_id == "yfinance:AAPL.TO"
+        assert aapl.status.value == "valid"
+        assert aapl_to.status.value == "valid"
+
+        # Both should appear in the discovery result
+        _cache.clear()
+        from market_visualizer.catalog.discovery import discover_dataset
+
+        result = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+        assert result.valid_tickers == 2
+        assert "yfinance:AAPL" in result.assets
+        assert "yfinance:AAPL.TO" in result.assets
+
+
+class TestDiscoveryMissingLakeRoot:
+    """Missing lake root returns NOT_CONFIGURED diagnostics."""
+
+    def test_missing_lake_root(self, tmp_path: Path) -> None:
+        """Non-existent lake root returns structured error diagnostic."""
+        from market_visualizer.catalog.discovery import _cache
+
+        _cache.clear()
+        fake_root = tmp_path / "nonexistent_lake"
+
+        from market_visualizer.catalog.discovery import discover_dataset
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        result = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=fake_root)
+
+        assert result.dataset_id == "yfinance-eq-ohlcv"
+        assert result.total_tickers_scanned == 0
+        assert result.valid_tickers == 0
+        assert result.availability.value == "not_configured"
+        assert len(result.diagnostics) == 1
+        assert result.diagnostics[0].reason == "LAKE_NOT_FOUND"
+        assert result.diagnostics[0].severity == "error"
+
+
+class TestDiscoveryCache:
+    """Discovery is cached in memory and supports explicit refresh."""
+
+    def test_cache_populated_on_discover(self, tmp_path: Path) -> None:
+        """First discover_dataset populates the cache."""
+        lake_root = tmp_path / "lake"
+        ticker_dir = lake_root / "yfinance" / "CACHE"
+        date_dir = ticker_dir / "ohlcv" / "2025-01-01"
+        date_dir.mkdir(parents=True)
+        _make_parquet(
+            date_dir / "ohlcv_CACHE_2025-01-01.parquet",
+            {
+                "Open": [50.0],
+                "High": [55.0],
+                "Low": [48.0],
+                "Close": [53.0],
+                "Volume": [500000],
+                "Dividends": [0.0],
+                "Stock Splits": [0.0],
+                "Date": [1700000000000000000],
+            },
+            num_rows=10,
+        )
+
+        from market_visualizer.catalog.discovery import (
+            _cache,
+            discover_dataset,
+            get_discovery_result,
+        )
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        _cache.clear()
+        assert get_discovery_result("yfinance-eq-ohlcv") is None
+
+        result = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+        cached = get_discovery_result("yfinance-eq-ohlcv")
+        assert cached is not None
+        assert cached.valid_tickers == result.valid_tickers
+        assert _cache.is_discovered()
+
+    def test_cache_returned_without_refresh(self, tmp_path: Path) -> None:
+        """Second call without force_refresh returns the cached result."""
+        lake_root = tmp_path / "lake"
+        ticker_dir = lake_root / "yfinance" / "REFRESH"
+        date_dir = ticker_dir / "ohlcv" / "2025-01-01"
+        date_dir.mkdir(parents=True)
+        _make_parquet(
+            date_dir / "ohlcv_REFRESH_2025-01-01.parquet",
+            {
+                "Open": [75.0],
+                "High": [80.0],
+                "Low": [72.0],
+                "Close": [78.0],
+                "Volume": [750000],
+                "Dividends": [0.0],
+                "Stock Splits": [0.0],
+                "Date": [1700000000000000000],
+            },
+            num_rows=20,
+        )
+
+        from market_visualizer.catalog.discovery import (
+            _cache,
+            discover_dataset,
+        )
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        _cache.clear()
+        result1 = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+        assert result1.valid_tickers == 1
+
+        # Second call returns cache (same object)
+        result2 = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+        assert result2 is result1  # Same cached object
+
+    def test_force_refresh_clears_cache(self, tmp_path: Path) -> None:
+        """force_refresh=True invalidates cache and re-scans."""
+        lake_root = tmp_path / "lake"
+        ticker_dir = lake_root / "yfinance" / "REFRESH2"
+        date_dir = ticker_dir / "ohlcv" / "2025-01-01"
+        date_dir.mkdir(parents=True)
+        _make_parquet(
+            date_dir / "ohlcv_REFRESH2_2025-01-01.parquet",
+            {
+                "Open": [30.0],
+                "High": [35.0],
+                "Low": [28.0],
+                "Close": [33.0],
+                "Volume": [300000],
+                "Dividends": [0.0],
+                "Stock Splits": [0.0],
+                "Date": [1700000000000000000],
+            },
+            num_rows=15,
+        )
+
+        from market_visualizer.catalog.discovery import (
+            _cache,
+            discover_dataset,
+            refresh_discovery,
+        )
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        _cache.clear()
+        result1 = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+        assert result1.valid_tickers == 1
+
+        # Refresh should clear and re-discover
+        refresh_discovery("yfinance-eq-ohlcv", lake_root=lake_root)
+        result2 = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+        assert result2 is not result1  # Fresh result, not cached
+        assert result2.valid_tickers == 1
+
+
+class TestReadOnlyLake:
+    """Discovery is read-only and lake verification works correctly."""
+
+    def test_read_only_lake_verified(self, tmp_path: Path) -> None:
+        """verify_read_only returns True for read-only or nonexistent paths."""
+        from market_visualizer.catalog.discovery import verify_read_only
+
+        # Nonexistent path → True (nothing to write to)
+        assert verify_read_only(tmp_path / "no_such_path") is True
+
+        # Writable temp dir → False (we could write)
+        writable = tmp_path / "writable"
+        writable.mkdir()
+        assert verify_read_only(writable) is False
+
+    def test_discovery_is_read_only(self, tmp_path: Path) -> None:
+        """Discovering does not modify lake contents (no files added)."""
+        import os
+
+        from market_visualizer.catalog.discovery import discover_dataset
+        from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+
+        lake_root = tmp_path / "lake"
+        ticker_dir = lake_root / "yfinance" / "READONLY"
+        date_dir = ticker_dir / "ohlcv" / "2025-01-01"
+        date_dir.mkdir(parents=True)
+        _make_parquet(
+            date_dir / "ohlcv_READONLY_2025-01-01.parquet",
+            {
+                "Open": [10.0],
+                "High": [15.0],
+                "Low": [8.0],
+                "Close": [13.0],
+                "Volume": [100000],
+                "Dividends": [0.0],
+                "Stock Splits": [0.0],
+                "Date": [1700000000000000000],
+            },
+            num_rows=5,
+        )
+
+        # Count files before discovery
+        files_before = set()
+        for root, dirs, files in os.walk(lake_root):
+            files_before.update(files)
+
+        discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root)
+
+        # Count files after discovery
+        files_after = set()
+        for root, dirs, files in os.walk(lake_root):
+            files_after.update(files)
+
+        assert files_before == files_after, "Discovery should not modify the lake"

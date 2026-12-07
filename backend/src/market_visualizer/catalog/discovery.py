@@ -9,9 +9,7 @@ results in memory so HTTP requests do not re-scan the lake on every call.
 Read-only: this module never writes to or modifies the lake directory.
 """
 
-import os
 from pathlib import Path
-from typing import Any
 
 import pyarrow.parquet as pq
 
@@ -19,14 +17,12 @@ from market_visualizer.catalog.models import (
     DatasetDefinition,
     DatasetDiscoveryDiagnostic,
     DatasetDiscoveryResult,
-    DatasetStatus,
     SnapshotInfo,
     SnapshotStatus,
     TickerInfo,
     TickerStatus,
 )
 from market_visualizer.settings import settings
-
 
 # ---------------------------------------------------------------------------
 # Required OHLCV column names (matches DEFAULT_OHLCV_FIELD_SCHEMA)
@@ -68,16 +64,17 @@ def _is_valid_ohlcv_snapshot(num_rows: int, columns: list[str]) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _build_snapshot_path(
-    ticker_dir: Path, date_dir_name: str, ticker_symbol: str
-) -> Path | None:
+def _build_snapshot_path(ticker_dir: Path, date_dir_name: str, ticker_symbol: str) -> Path | None:
     """Build the expected parquet path for a ticker+date, or ``None``."""
     expected_name = f"{_SNAPSHOT_PREFIX}{ticker_symbol}_{date_dir_name}{_SNAPSHOT_SUFFIX}"
-    candidate = ticker_dir / date_dir_name / expected_name
+    # Structure: ticker_dir/ohlcv/{YYYY-MM-DD}/ohlcv_{TICKER}_{YYYY-MM-DD}.parquet
+    candidate = ticker_dir / "ohlcv" / date_dir_name / expected_name
     if candidate.is_file():
         return candidate
     # Fallback: scan date_dir for any .parquet file matching the pattern
-    for f in (ticker_dir / date_dir_name).glob(f"{_SNAPSHOT_PREFIX}{ticker_symbol}_*.parquet"):
+    for f in (ticker_dir / "ohlcv" / date_dir_name).glob(
+        f"{_SNAPSHOT_PREFIX}{ticker_symbol}_*.parquet"
+    ):
         return f
     return None
 
@@ -118,7 +115,7 @@ def _scan_ticker_snapshots(ticker_dir: Path, ticker_symbol: str) -> list[Snapsho
 
         try:
             num_rows, columns = _inspect_parquet_footer(parquet_path)
-        except (IOError, OSError, Exception):
+        except (OSError, Exception):
             snapshots.append(
                 SnapshotInfo(
                     snapshot_date=date_name,
@@ -190,12 +187,17 @@ def _resolve_ticker_info(ticker_symbol: str, snapshots: list[SnapshotInfo]) -> T
 # ---------------------------------------------------------------------------
 
 
-def _scan_ticker_directories(lake_root: Path, dataset_def: DatasetDefinition) -> tuple[list[TickerInfo], list[DatasetDiscoveryDiagnostic]]:
+def _scan_ticker_directories(
+    lake_root: Path, dataset_def: DatasetDefinition
+) -> tuple[list[TickerInfo], list[DatasetDiscoveryDiagnostic]]:
     """Scan all ticker directories under the dataset's relative root.
 
     Returns ``(ticker_infos, diagnostics)``.
     """
-    ticker_root = lake_root / dataset_def.relative_root.replace("{TICKER}", "")
+    relative_root = dataset_def.relative_root
+    if "{TICKER}" in relative_root:
+        relative_root = relative_root.replace("{TICKER}", "")
+    ticker_root = lake_root / relative_root
 
     if not ticker_root.is_dir():
         return [], []
@@ -242,9 +244,7 @@ def _scan_ticker_directories(lake_root: Path, dataset_def: DatasetDefinition) ->
                 ticker=ticker_symbol,
                 severity="warning",
                 reason="EMPTY_TICKER",
-                detail=(
-                    f"No ``ohlcv/`` directory found — ticker has no snapshot folders."
-                ),
+                detail=("No ``ohlcv/`` directory found — ticker has no snapshot folders."),
             )
             diagnostics.append(diag)
         elif ticker_info.status == TickerStatus.NO_VALID_SNAPSHOT:
@@ -253,8 +253,8 @@ def _scan_ticker_directories(lake_root: Path, dataset_def: DatasetDefinition) ->
                 severity="warning",
                 reason="NO_VALID_SNAPSHOT",
                 detail=(
-                    f"All snapshots for this ticker are empty or have invalid "
-                    f"schemas — no usable data."
+                    "All snapshots for this ticker are empty or have invalid "
+                    "schemas — no usable data."
                 ),
             )
             diagnostics.append(diag)
@@ -351,9 +351,7 @@ def discover_dataset(
     # Aggregate stats
     valid_tickers = sum(1 for t in ticker_infos if t.status == TickerStatus.VALID)
     empty_tickers = sum(
-        1
-        for t in ticker_infos
-        if t.status in (TickerStatus.EMPTY, TickerStatus.NO_VALID_SNAPSHOT)
+        1 for t in ticker_infos if t.status in (TickerStatus.EMPTY, TickerStatus.NO_VALID_SNAPSHOT)
     )
     total_snapshots = sum(len(t.all_snapshots) for t in ticker_infos)
     empty_placeholders = sum(
@@ -388,12 +386,14 @@ def discover_dataset(
     return result
 
 
-def refresh_discovery(dataset_id: str | None = None) -> None:
+def refresh_discovery(
+    dataset_id: str | None = None,
+    lake_root: Path | None = None,
+) -> None:
     """Invalidate the discovery cache and re-run discovery.
 
     If *dataset_id* is ``None``, re-discovers all registered datasets.
     """
-    import importlib
 
     from market_visualizer.catalog.registry import get_dataset_definition, registered_datasets
 
@@ -402,11 +402,11 @@ def refresh_discovery(dataset_id: str | None = None) -> None:
         _cache._discovered = False
         ds_def = get_dataset_definition(dataset_id)
         if ds_def is not None:
-            discover_dataset(ds_def, force_refresh=True)
+            discover_dataset(ds_def, lake_root=lake_root, force_refresh=True)
     else:
         _cache.clear()
         for ds_def in registered_datasets():
-            discover_dataset(ds_def, force_refresh=True)
+            discover_dataset(ds_def, lake_root=lake_root, force_refresh=True)
 
 
 def get_discovery_result(dataset_id: str) -> DatasetDiscoveryResult | None:
