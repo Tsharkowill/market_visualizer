@@ -9,24 +9,22 @@ No real market-data lake is required — all tests use ``tmp_path`` fixtures.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
+from hashlib import sha256
 from pathlib import Path
-import hashlib
 
 import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from market_visualizer.catalog.discovery import _cache, refresh_discovery
-from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
+from market_visualizer.catalog.discovery import _cache
 from market_visualizer.data_access.exceptions import (
     AssetNotFoundError,
-    DataAccessError,
     InvalidDateRangeError,
     SnapshotResolutionError,
 )
-from market_visualizer.data_access.models import OHLCVBar, OHLCVQueryResult
+from market_visualizer.data_access.models import OHLCVBar
 from market_visualizer.data_access.ohlcv import (
     DEFAULT_MAX_ROW_LIMIT,
     _validate_iso_date,
@@ -45,7 +43,7 @@ def _make_tz_aware_timestamp(ny_date: date) -> datetime:
     For EST (UTC-5), 00:00 ET = 05:00 UTC. For EDT (UTC-4), 00:00 ET = 04:00 UTC.
     We use EST for deterministic testing.
     """
-    return datetime(ny_date.year, ny_date.month, ny_date.day, 5, 0, 0, tzinfo=timezone.utc)
+    return datetime(ny_date.year, ny_date.month, ny_date.day, 5, 0, 0, tzinfo=UTC)
 
 
 def _write_ohlcv_snapshot(
@@ -60,16 +58,18 @@ def _write_ohlcv_snapshot(
     path.parent.mkdir(parents=True, exist_ok=True)
     timestamps = [_make_tz_aware_timestamp(d) for d in dates]
     n = len(dates)
-    table = pa.table({
-        "Open": pa.array([base_open + i for i in range(n)], type=pa.float64()),
-        "High": pa.array([base_open + i + 5 for i in range(n)], type=pa.float64()),
-        "Low": pa.array([base_open + i - 3 for i in range(n)], type=pa.float64()),
-        "Close": pa.array([base_open + i + 2 for i in range(n)], type=pa.float64()),
-        "Volume": pa.array([1_000_000 + i * 1000 for i in range(n)], type=pa.int64()),
-        "Dividends": pa.array([0.0] * n, type=pa.float64()),
-        "Stock Splits": pa.array([0.0] * n, type=pa.float64()),
-        "Date": pa.array(timestamps, type=pa.timestamp("us", "UTC")),
-    })
+    table = pa.table(
+        {
+            "Open": pa.array([base_open + i for i in range(n)], type=pa.float64()),
+            "High": pa.array([base_open + i + 5 for i in range(n)], type=pa.float64()),
+            "Low": pa.array([base_open + i - 3 for i in range(n)], type=pa.float64()),
+            "Close": pa.array([base_open + i + 2 for i in range(n)], type=pa.float64()),
+            "Volume": pa.array([1_000_000 + i * 1000 for i in range(n)], type=pa.int64()),
+            "Dividends": pa.array([0.0] * n, type=pa.float64()),
+            "Stock Splits": pa.array([0.0] * n, type=pa.float64()),
+            "Date": pa.array(timestamps, type=pa.timestamp("us", "UTC")),
+        }
+    )
     pq.write_table(table, str(path))
 
 
@@ -80,16 +80,18 @@ def _write_empty_placeholder(path: Path) -> None:
     for having no rows.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    table = pa.table({
-        "Open": pa.array([], type=pa.float64()),
-        "High": pa.array([], type=pa.float64()),
-        "Low": pa.array([], type=pa.float64()),
-        "Close": pa.array([], type=pa.float64()),
-        "Volume": pa.array([], type=pa.int64()),
-        "Dividends": pa.array([], type=pa.float64()),
-        "Stock Splits": pa.array([], type=pa.float64()),
-        "Date": pa.array([], type=pa.timestamp("us", "UTC")),
-    })
+    table = pa.table(
+        {
+            "Open": pa.array([], type=pa.float64()),
+            "High": pa.array([], type=pa.float64()),
+            "Low": pa.array([], type=pa.float64()),
+            "Close": pa.array([], type=pa.float64()),
+            "Volume": pa.array([], type=pa.int64()),
+            "Dividends": pa.array([], type=pa.float64()),
+            "Stock Splits": pa.array([], type=pa.float64()),
+            "Date": pa.array([], type=pa.timestamp("us", "UTC")),
+        }
+    )
     pq.write_table(table, str(path))
 
 
@@ -150,7 +152,7 @@ class TestDateValidation:
 
 
 class TestKnownAssetDateRange:
-    """A known asset + valid date range returns exact expected bars ordered ascending by trading_date."""
+    """Known asset + date range returns exact expected bars ordered ascending by trading_date."""
 
     def test_basic_query_returns_correct_bars(self, tmp_path: Path) -> None:
         """Query a single snapshot with date filter returns correct bars."""
@@ -158,7 +160,14 @@ class TestKnownAssetDateRange:
         _setup_ticker(
             lake_root,
             "TEST",
-            {"2025-01-01": [date(2025, 1, 13), date(2025, 1, 14), date(2025, 1, 15), date(2025, 1, 16)]},
+            {
+                "2025-01-01": [
+                    date(2025, 1, 13),
+                    date(2025, 1, 14),
+                    date(2025, 1, 15),
+                    date(2025, 1, 16),
+                ]
+            },
         )
         _cache.clear()
 
@@ -267,7 +276,7 @@ class TestTzConversion:
         )
 
     def test_no_weekend_dates(self, tmp_path: Path) -> None:
-        """Even with dates that could map to weekend in other timezones, the trading_date is correct."""
+        """Dates that could map to weekend in other tz still get correct trading_date."""
         lake_root = tmp_path / "lake"
         _setup_ticker(
             lake_root,
@@ -311,13 +320,20 @@ class TestTzConversion:
         _cache.clear()
 
         parquet_path = (
-            lake_root / "yfinance" / "VERIFY" / "ohlcv" / "2025-01-01" / "ohlcv_VERIFY_2025-01-01.parquet"
+            lake_root
+            / "yfinance"
+            / "VERIFY"
+            / "ohlcv"
+            / "2025-01-01"
+            / "ohlcv_VERIFY_2025-01-01.parquet"
         )
         conn = duckdb.connect()
         try:
-            rows = conn.execute(
-                f"SELECT (\"Date\" AT TIME ZONE 'America/New_York')::DATE AS trading_date FROM read_parquet('{parquet_path.resolve()}')"
-            ).fetchall()
+            sql = (
+                f"SELECT (\"Date\" AT TIME ZONE 'America/New_York')::DATE "
+                f"AS trading_date FROM read_parquet('{parquet_path.resolve()}')"
+            )
+            rows = conn.execute(sql).fetchall()
             assert len(rows) == 1
             trading_date = rows[0][0]
             assert str(trading_date) == "2025-01-13"
@@ -334,29 +350,56 @@ class TestMultiSnapshotDedup:
     """Multi-snapshot fixture returns rows from only the single resolved latest valid snapshot."""
 
     def test_no_duplicated_dates_across_snapshots(self, tmp_path: Path) -> None:
-        """Rows come from the latest snapshot only — no duplicates even when multiple snapshots exist."""
+        """Rows come from latest snapshot only, no duplicates."""
         lake_root = tmp_path / "lake"
 
         # Oldest snapshot (2025-01-01): 3 bars
         oldest = [date(2025, 1, 13), date(2025, 1, 14), date(2025, 1, 15)]
         _write_ohlcv_snapshot(
-            lake_root / "yfinance" / "MULTI" / "ohlcv" / "2025-01-01" / "ohlcv_MULTI_2025-01-01.parquet",
+            lake_root
+            / "yfinance"
+            / "MULTI"
+            / "ohlcv"
+            / "2025-01-01"
+            / "ohlcv_MULTI_2025-01-01.parquet",
             oldest,
             100.0,
         )
 
         # Middle snapshot (2025-02-01): 5 bars
-        middle = [date(2025, 1, 13), date(2025, 1, 14), date(2025, 1, 15), date(2025, 2, 1), date(2025, 2, 2)]
+        middle = [
+            date(2025, 1, 13),
+            date(2025, 1, 14),
+            date(2025, 1, 15),
+            date(2025, 2, 1),
+            date(2025, 2, 2),
+        ]
         _write_ohlcv_snapshot(
-            lake_root / "yfinance" / "MULTI" / "ohlcv" / "2025-02-01" / "ohlcv_MULTI_2025-02-01.parquet",
+            lake_root
+            / "yfinance"
+            / "MULTI"
+            / "ohlcv"
+            / "2025-02-01"
+            / "ohlcv_MULTI_2025-02-01.parquet",
             middle,
             110.0,
         )
 
         # Newest snapshot (2025-03-01): 5 bars (same dates as middle — full re-ingest)
-        newest = [date(2025, 1, 13), date(2025, 1, 14), date(2025, 1, 15), date(2025, 2, 1), date(2025, 2, 2)]
+        newest = [
+            date(2025, 1, 13),
+            date(2025, 1, 14),
+            date(2025, 1, 15),
+            date(2025, 2, 1),
+            date(2025, 2, 2),
+        ]
         _write_ohlcv_snapshot(
-            lake_root / "yfinance" / "MULTI" / "ohlcv" / "2025-03-01" / "ohlcv_MULTI_2025-03-01.parquet",
+            lake_root
+            / "yfinance"
+            / "MULTI"
+            / "ohlcv"
+            / "2025-03-01"
+            / "ohlcv_MULTI_2025-03-01.parquet",
             newest,
             120.0,
         )
@@ -609,7 +652,12 @@ class TestMaxRowLimit:
         lake_root = tmp_path / "lake"
         dates = [date(2025, 1, 13) + timedelta(days=i) for i in range(50)]
         _write_ohlcv_snapshot(
-            lake_root / "yfinance" / "LIM" / "ohlcv" / "2025-01-01" / "ohlcv_LIM_2025-01-01.parquet",
+            lake_root
+            / "yfinance"
+            / "LIM"
+            / "ohlcv"
+            / "2025-01-01"
+            / "ohlcv_LIM_2025-01-01.parquet",
             dates,
         )
         _cache.clear()
@@ -629,7 +677,12 @@ class TestMaxRowLimit:
         lake_root = tmp_path / "lake"
         dates = [date(2025, 1, 13) + timedelta(days=i) for i in range(100)]
         _write_ohlcv_snapshot(
-            lake_root / "yfinance" / "DEFLIM" / "ohlcv" / "2025-01-01" / "ohlcv_DEFLIM_2025-01-01.parquet",
+            lake_root
+            / "yfinance"
+            / "DEFLIM"
+            / "ohlcv"
+            / "2025-01-01"
+            / "ohlcv_DEFLIM_2025-01-01.parquet",
             dates,
         )
         _cache.clear()
@@ -644,7 +697,12 @@ class TestMaxRowLimit:
         lake_root = tmp_path / "lake"
         dates = [date(2025, 1, 13) + timedelta(days=i) for i in range(100)]
         _write_ohlcv_snapshot(
-            lake_root / "yfinance" / "ZERO" / "ohlcv" / "2025-01-01" / "ohlcv_ZERO_2025-01-01.parquet",
+            lake_root
+            / "yfinance"
+            / "ZERO"
+            / "ohlcv"
+            / "2025-01-01"
+            / "ohlcv_ZERO_2025-01-01.parquet",
             dates,
         )
         _cache.clear()
@@ -721,16 +779,18 @@ class TestOHLCVBarFields:
         date_dir = ticker_dir / "ohlcv" / "2025-01-01"
         date_dir.mkdir(parents=True)
         ts = _make_tz_aware_timestamp(date(2025, 1, 13))
-        table = pa.table({
-            "Open": pa.array([100.0], type=pa.float64()),
-            "High": pa.array([105.0], type=pa.float64()),
-            "Low": pa.array([98.0], type=pa.float64()),
-            "Close": pa.array([103.0], type=pa.float64()),
-            "Volume": pa.array([1_000_000], type=pa.int64()),
-            "Dividends": pa.array([0.5], type=pa.float64()),
-            "Stock Splits": pa.array([2.0], type=pa.float64()),
-            "Date": pa.array([ts], type=pa.timestamp("us", "UTC")),
-        })
+        table = pa.table(
+            {
+                "Open": pa.array([100.0], type=pa.float64()),
+                "High": pa.array([105.0], type=pa.float64()),
+                "Low": pa.array([98.0], type=pa.float64()),
+                "Close": pa.array([103.0], type=pa.float64()),
+                "Volume": pa.array([1_000_000], type=pa.int64()),
+                "Dividends": pa.array([0.5], type=pa.float64()),
+                "Stock Splits": pa.array([2.0], type=pa.float64()),
+                "Date": pa.array([ts], type=pa.timestamp("us", "UTC")),
+            }
+        )
         pq.write_table(table, str(date_dir / "ohlcv_DIV_2025-01-01.parquet"))
         _cache.clear()
 
@@ -778,7 +838,7 @@ class TestReadOnlyLake:
         # Record file checksums before
         file_hashes: dict[str, str] = {}
         for p in (lake_root / "yfinance" / "ROTEST").rglob("*.parquet"):
-            file_hashes[str(p)] = hashlib.sha256(p.read_bytes()).hexdigest()
+            file_hashes[str(p)] = sha256(p.read_bytes()).hexdigest()
 
         # Query
         resolve_and_query_ohlcv("yfinance:ROTEST", lake_root=str(lake_root))
@@ -786,9 +846,7 @@ class TestReadOnlyLake:
         # Record file checksums after
         for p in (lake_root / "yfinance" / "ROTEST").rglob("*.parquet"):
             assert str(p) in file_hashes, f"New file created: {p}"
-            assert file_hashes[str(p)] == hashlib.sha256(p.read_bytes()).hexdigest(), (
-                f"File modified: {p}"
-            )
+            assert file_hashes[str(p)] == sha256(p.read_bytes()).hexdigest(), f"File modified: {p}"
 
     def test_no_new_files_in_lake(self, tmp_path: Path) -> None:
         """No temporary or artifact files are created in the lake."""
@@ -815,7 +873,9 @@ class TestReadOnlyLake:
             if p.is_file():
                 files_after.add(p.relative_to(lake_root))
 
-        assert files_before == files_after, f"New files created in lake: {files_after - files_before}"
+        assert files_before == files_after, (
+            f"New files created in lake: {files_after - files_before}"
+        )
 
 
 # ---------------------------------------------------------------------------

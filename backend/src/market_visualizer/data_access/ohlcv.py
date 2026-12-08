@@ -14,13 +14,12 @@ Safe invariants:
 
 import re
 from datetime import date
+from pathlib import Path
 
 import duckdb
 
-from pathlib import Path
-
 from market_visualizer.catalog.discovery import get_discovery_result, refresh_discovery
-from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV, get_dataset_definition
+from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
 from market_visualizer.data_access.exceptions import (
     AssetNotFoundError,
     DataAccessError,
@@ -94,7 +93,7 @@ def _resolve_snapshot_path(
     if ticker_dir.is_dir():
         raise SnapshotResolutionError(
             asset_id,
-            f"Ticker directory exists but no valid snapshot found.",
+            "Ticker directory exists but no valid snapshot found.",
         )
 
     raise AssetNotFoundError(asset_id)
@@ -204,7 +203,12 @@ def resolve_and_query_ohlcv(
                 sql = _OHLCV_QUERY_TEMPLATE.format(where_clause=where_clause)
                 rows = conn.execute(
                     sql,
-                    parameters={"parquet_path": abs_path, "start_date": start, "end_date": end, "max_rows": max_row_limit},
+                    parameters={
+                        "parquet_path": abs_path,
+                        "start_date": start,
+                        "end_date": end,
+                        "max_rows": max_row_limit,
+                    },
                 ).fetchall()
             else:
                 sql = _OHLCV_QUERY_TEMPLATE.format(where_clause="")

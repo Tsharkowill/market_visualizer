@@ -5,6 +5,279 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/datasets": {
+      "get": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "List all datasets",
+        "description": "Return a summary of all registered datasets with availability.",
+        "operationId": "list_datasets_endpoint_api_v1_datasets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetSummary"
+                  },
+                  "type": "array",
+                  "title": "Response List Datasets Endpoint Api V1 Datasets Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/datasets/{dataset_id}": {
+      "get": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Get dataset detail",
+        "description": "Return full metadata and discovery summary for a dataset.",
+        "operationId": "get_dataset_detail_endpoint_api_v1_datasets__dataset_id__get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Dataset Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatasetDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "List assets for a dataset",
+        "description": "Return a paginated, searchable list of discovered assets.",
+        "operationId": "list_assets_endpoint_api_v1_assets_get",
+        "parameters": [
+          {
+            "name": "dataset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Dataset to list assets for.",
+              "default": "yfinance-eq-ohlcv",
+              "title": "Dataset Id"
+            },
+            "description": "Dataset to list assets for."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Search query \u2014 filters by provider_symbol (case-insensitive substring).",
+              "title": "Q"
+            },
+            "description": "Search query \u2014 filters by provider_symbol (case-insensitive substring)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Maximum assets to return.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "Maximum assets to return."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Number of assets to skip.",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Number of assets to skip."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedAssets"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{asset_id}/ohlcv": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Get OHLCV data for an asset",
+        "description": "Return OHLCV bars for an asset with metadata.",
+        "operationId": "get_ohlcv_endpoint_api_v1_assets__asset_id__ohlcv_get",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Asset Id"
+            }
+          },
+          {
+            "name": "dataset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Dataset to query.",
+              "default": "yfinance-eq-ohlcv",
+              "title": "Dataset Id"
+            },
+            "description": "Dataset to query."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start date (inclusive, ISO YYYY-MM-DD).",
+              "title": "Start Date"
+            },
+            "description": "Start date (inclusive, ISO YYYY-MM-DD)."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End date (inclusive, ISO YYYY-MM-DD).",
+              "title": "End Date"
+            },
+            "description": "End date (inclusive, ISO YYYY-MM-DD)."
+          },
+          {
+            "name": "max_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Maximum row limit.",
+              "title": "Max Rows"
+            },
+            "description": "Maximum row limit."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OHLCVResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "summary": "Health Check",
@@ -27,6 +300,276 @@
   },
   "components": {
     "schemas": {
+      "AssetInfo": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id",
+            "description": "Canonical asset identifier."
+          },
+          "provider_symbol": {
+            "type": "string",
+            "title": "Provider Symbol",
+            "description": "Verbatim provider symbol (e.g. 'AAPL', 'AAPL.TO')."
+          },
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id",
+            "description": "Dataset this asset belongs to."
+          },
+          "latest_snapshot_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Snapshot Date",
+            "description": "Ingestion date of the latest valid snapshot."
+          },
+          "latest_snapshot_row_count": {
+            "type": "integer",
+            "title": "Latest Snapshot Row Count",
+            "description": "Row count in the latest valid snapshot.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "provider_symbol",
+          "dataset_id"
+        ],
+        "title": "AssetInfo",
+        "description": "Single asset info for the list endpoint."
+      },
+      "DatasetDetail": {
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id",
+            "description": "Stable dataset identifier."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable display name."
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "Longer description of the dataset."
+          },
+          "dataset_type": {
+            "type": "string",
+            "title": "Dataset Type",
+            "description": "Category (e.g. 'ohlcv')."
+          },
+          "frequency": {
+            "type": "string",
+            "title": "Frequency",
+            "description": "Observation granularity (e.g. '1d')."
+          },
+          "price_adjustment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Adjustment",
+            "description": "Price adjustment type (e.g. 'split_and_dividend_adjusted')."
+          },
+          "entity_type": {
+            "type": "string",
+            "title": "Entity Type",
+            "description": "Entity category (e.g. 'equity')."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Catalog status."
+          },
+          "provenance": {
+            "type": "string",
+            "title": "Provenance",
+            "description": "Data source provider name."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Primary currency code."
+          },
+          "coverage_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Start",
+            "description": "Earliest trading date (inclusive)."
+          },
+          "coverage_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage End",
+            "description": "Latest trading date (inclusive)."
+          },
+          "fields": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Fields",
+            "description": "Column schema definitions."
+          },
+          "date_semantics": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Date Semantics",
+            "description": "Timezone and trading-date conventions."
+          },
+          "availability": {
+            "type": "string",
+            "title": "Availability",
+            "description": "Discovery availability status."
+          },
+          "total_assets": {
+            "type": "integer",
+            "title": "Total Assets",
+            "description": "Number of valid assets discovered."
+          },
+          "total_tickers_scanned": {
+            "type": "integer",
+            "title": "Total Tickers Scanned",
+            "description": "Total ticker directories inspected."
+          },
+          "empty_tickers": {
+            "type": "integer",
+            "title": "Empty Tickers",
+            "description": "Tickers with no valid snapshots."
+          },
+          "snapshots_discovered": {
+            "type": "integer",
+            "title": "Snapshots Discovered",
+            "description": "Total snapshot files inspected."
+          },
+          "diagnostics_summary": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Diagnostics Summary",
+            "description": "Structured diagnostics (counts only, no paths)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_id",
+          "name",
+          "description",
+          "dataset_type",
+          "frequency",
+          "entity_type",
+          "status",
+          "provenance",
+          "fields",
+          "date_semantics",
+          "availability",
+          "total_assets",
+          "total_tickers_scanned",
+          "empty_tickers",
+          "snapshots_discovered",
+          "diagnostics_summary"
+        ],
+        "title": "DatasetDetail",
+        "description": "Full dataset metadata + discovery summary."
+      },
+      "DatasetSummary": {
+        "properties": {
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id",
+            "description": "Stable dataset identifier."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable display name."
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "description": "Longer description of the dataset."
+          },
+          "dataset_type": {
+            "type": "string",
+            "title": "Dataset Type",
+            "description": "Category (e.g. 'ohlcv')."
+          },
+          "frequency": {
+            "type": "string",
+            "title": "Frequency",
+            "description": "Observation granularity (e.g. '1d')."
+          },
+          "availability": {
+            "type": "string",
+            "title": "Availability",
+            "description": "Discovery availability status."
+          },
+          "total_assets": {
+            "type": "integer",
+            "title": "Total Assets",
+            "description": "Number of valid assets discovered."
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset_id",
+          "name",
+          "description",
+          "dataset_type",
+          "frequency",
+          "availability",
+          "total_assets"
+        ],
+        "title": "DatasetSummary",
+        "description": "Minimal dataset info for the list endpoint."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -45,6 +588,262 @@
         ],
         "title": "HealthResponse",
         "description": "Typed health check response."
+      },
+      "OHLCVBar": {
+        "properties": {
+          "trading_date": {
+            "type": "string",
+            "title": "Trading Date",
+            "description": "Exchange-local trading date (YYYY-MM-DD)."
+          },
+          "open": {
+            "type": "number",
+            "title": "Open",
+            "description": "Opening price."
+          },
+          "high": {
+            "type": "number",
+            "title": "High",
+            "description": "Highest price."
+          },
+          "low": {
+            "type": "number",
+            "title": "Low",
+            "description": "Lowest price."
+          },
+          "close": {
+            "type": "number",
+            "title": "Close",
+            "description": "Closing price."
+          },
+          "volume": {
+            "type": "integer",
+            "title": "Volume",
+            "description": "Number of shares traded."
+          },
+          "dividends": {
+            "type": "number",
+            "title": "Dividends",
+            "description": "Dividend amount per share.",
+            "default": 0.0
+          },
+          "stock_splits": {
+            "type": "number",
+            "title": "Stock Splits",
+            "description": "Stock split ratio.",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "trading_date",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume"
+        ],
+        "title": "OHLCVBar",
+        "description": "A single daily OHLCV bar."
+      },
+      "OHLCVCoverage": {
+        "properties": {
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count",
+            "description": "Number of bars returned."
+          },
+          "coverage_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Start",
+            "description": "Earliest trading_date in the response."
+          },
+          "coverage_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage End",
+            "description": "Latest trading_date in the response."
+          },
+          "snapshot_date": {
+            "type": "string",
+            "title": "Snapshot Date",
+            "description": "Ingestion date of the snapshot queried."
+          },
+          "truncated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truncated",
+            "description": "Whether the response was truncated by the row limit."
+          }
+        },
+        "type": "object",
+        "required": [
+          "row_count",
+          "snapshot_date"
+        ],
+        "title": "OHLCVCoverage",
+        "description": "Coverage metadata for an OHLCV response."
+      },
+      "OHLCVResponse": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id",
+            "description": "Canonical asset identifier."
+          },
+          "provider_symbol": {
+            "type": "string",
+            "title": "Provider Symbol",
+            "description": "Verbatim provider symbol."
+          },
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id",
+            "description": "Dataset queried."
+          },
+          "frequency": {
+            "type": "string",
+            "title": "Frequency",
+            "description": "Observation frequency."
+          },
+          "price_adjustment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Adjustment",
+            "description": "Price adjustment type."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Currency code."
+          },
+          "exchange_timezone": {
+            "type": "string",
+            "title": "Exchange Timezone",
+            "description": "Exchange timezone (IANA)."
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/OHLCVBar"
+            },
+            "type": "array",
+            "title": "Bars",
+            "description": "Ordered OHLCV bars (ascending by trading_date)."
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/OHLCVCoverage",
+            "description": "Coverage metadata."
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "provider_symbol",
+          "dataset_id",
+          "frequency",
+          "exchange_timezone",
+          "bars",
+          "coverage"
+        ],
+        "title": "OHLCVResponse",
+        "description": "Full OHLCV response with metadata."
+      },
+      "PaginatedAssets": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetInfo"
+            },
+            "type": "array",
+            "title": "Assets",
+            "description": "List of asset info objects."
+          },
+          "pagination": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Pagination",
+            "description": "Pagination metadata."
+          }
+        },
+        "type": "object",
+        "required": [
+          "assets",
+          "pagination"
+        ],
+        "title": "PaginatedAssets",
+        "description": "Paginated asset list response."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }

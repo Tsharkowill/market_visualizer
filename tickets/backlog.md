@@ -157,7 +157,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Tests:** Deterministic `pytest` suite with temp Parquet fixtures covering: valid single file, multi-snapshot newest selection, newer 0-row placeholder fallback, missing required columns, `.TO` suffix separation, missing lake root, and read-only lake verification.
 
 ### MV-007 — Implement DuckDB read-only data access
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-005, MV-006
 
 **Goal:** Query `yfinance-eq-ohlcv` through DuckDB safely for one resolved asset snapshot and date range.
@@ -182,7 +182,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Tests:** `pytest` suite using temporary Parquet fixtures with `TIMESTAMPTZ` timestamps (`America/New_York` midnight), multi-snapshot duplicate guard, empty-range, inverted date range, unknown asset, and max-row limit tests. Manual spot-check note against US + `.TO` samples from the real lake confirming zero weekend dates.
 
 ### MV-008 — Expose catalog, assets, and OHLCV through FastAPI
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-004, MV-006, MV-007
 
 **Goal:** Provide typed REST endpoints for the complete first vertical slice, backed by thin route handlers and `application/` services.

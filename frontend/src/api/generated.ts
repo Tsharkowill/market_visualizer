@@ -4,6 +4,86 @@
  */
 
 export interface paths {
+    "/api/v1/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all datasets
+         * @description Return a summary of all registered datasets with availability.
+         */
+        get: operations["list_datasets_endpoint_api_v1_datasets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{dataset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get dataset detail
+         * @description Return full metadata and discovery summary for a dataset.
+         */
+        get: operations["get_dataset_detail_endpoint_api_v1_datasets__dataset_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List assets for a dataset
+         * @description Return a paginated, searchable list of discovered assets.
+         */
+        get: operations["list_assets_endpoint_api_v1_assets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}/ohlcv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get OHLCV data for an asset
+         * @description Return OHLCV bars for an asset with metadata.
+         */
+        get: operations["get_ohlcv_endpoint_api_v1_assets__asset_id__ohlcv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -29,6 +109,196 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * AssetInfo
+         * @description Single asset info for the list endpoint.
+         */
+        AssetInfo: {
+            /**
+             * Asset Id
+             * @description Canonical asset identifier.
+             */
+            asset_id: string;
+            /**
+             * Provider Symbol
+             * @description Verbatim provider symbol (e.g. 'AAPL', 'AAPL.TO').
+             */
+            provider_symbol: string;
+            /**
+             * Dataset Id
+             * @description Dataset this asset belongs to.
+             */
+            dataset_id: string;
+            /**
+             * Latest Snapshot Date
+             * @description Ingestion date of the latest valid snapshot.
+             */
+            latest_snapshot_date?: string | null;
+            /**
+             * Latest Snapshot Row Count
+             * @description Row count in the latest valid snapshot.
+             * @default 0
+             */
+            latest_snapshot_row_count: number;
+        };
+        /**
+         * DatasetDetail
+         * @description Full dataset metadata + discovery summary.
+         */
+        DatasetDetail: {
+            /**
+             * Dataset Id
+             * @description Stable dataset identifier.
+             */
+            dataset_id: string;
+            /**
+             * Name
+             * @description Human-readable display name.
+             */
+            name: string;
+            /**
+             * Description
+             * @description Longer description of the dataset.
+             */
+            description: string;
+            /**
+             * Dataset Type
+             * @description Category (e.g. 'ohlcv').
+             */
+            dataset_type: string;
+            /**
+             * Frequency
+             * @description Observation granularity (e.g. '1d').
+             */
+            frequency: string;
+            /**
+             * Price Adjustment
+             * @description Price adjustment type (e.g. 'split_and_dividend_adjusted').
+             */
+            price_adjustment?: string | null;
+            /**
+             * Entity Type
+             * @description Entity category (e.g. 'equity').
+             */
+            entity_type: string;
+            /**
+             * Status
+             * @description Catalog status.
+             */
+            status: string;
+            /**
+             * Provenance
+             * @description Data source provider name.
+             */
+            provenance: string;
+            /**
+             * Currency
+             * @description Primary currency code.
+             */
+            currency?: string | null;
+            /**
+             * Coverage Start
+             * @description Earliest trading date (inclusive).
+             */
+            coverage_start?: string | null;
+            /**
+             * Coverage End
+             * @description Latest trading date (inclusive).
+             */
+            coverage_end?: string | null;
+            /**
+             * Fields
+             * @description Column schema definitions.
+             */
+            fields: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Date Semantics
+             * @description Timezone and trading-date conventions.
+             */
+            date_semantics: {
+                [key: string]: string;
+            };
+            /**
+             * Availability
+             * @description Discovery availability status.
+             */
+            availability: string;
+            /**
+             * Total Assets
+             * @description Number of valid assets discovered.
+             */
+            total_assets: number;
+            /**
+             * Total Tickers Scanned
+             * @description Total ticker directories inspected.
+             */
+            total_tickers_scanned: number;
+            /**
+             * Empty Tickers
+             * @description Tickers with no valid snapshots.
+             */
+            empty_tickers: number;
+            /**
+             * Snapshots Discovered
+             * @description Total snapshot files inspected.
+             */
+            snapshots_discovered: number;
+            /**
+             * Diagnostics Summary
+             * @description Structured diagnostics (counts only, no paths).
+             */
+            diagnostics_summary: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * DatasetSummary
+         * @description Minimal dataset info for the list endpoint.
+         */
+        DatasetSummary: {
+            /**
+             * Dataset Id
+             * @description Stable dataset identifier.
+             */
+            dataset_id: string;
+            /**
+             * Name
+             * @description Human-readable display name.
+             */
+            name: string;
+            /**
+             * Description
+             * @description Longer description of the dataset.
+             */
+            description: string;
+            /**
+             * Dataset Type
+             * @description Category (e.g. 'ohlcv').
+             */
+            dataset_type: string;
+            /**
+             * Frequency
+             * @description Observation granularity (e.g. '1d').
+             */
+            frequency: string;
+            /**
+             * Availability
+             * @description Discovery availability status.
+             */
+            availability: string;
+            /**
+             * Total Assets
+             * @description Number of valid assets discovered.
+             */
+            total_assets: number;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
          * HealthResponse
          * @description Typed health check response.
          */
@@ -37,6 +307,164 @@ export interface components {
             status: string;
             /** Version */
             version: string;
+        };
+        /**
+         * OHLCVBar
+         * @description A single daily OHLCV bar.
+         */
+        OHLCVBar: {
+            /**
+             * Trading Date
+             * @description Exchange-local trading date (YYYY-MM-DD).
+             */
+            trading_date: string;
+            /**
+             * Open
+             * @description Opening price.
+             */
+            open: number;
+            /**
+             * High
+             * @description Highest price.
+             */
+            high: number;
+            /**
+             * Low
+             * @description Lowest price.
+             */
+            low: number;
+            /**
+             * Close
+             * @description Closing price.
+             */
+            close: number;
+            /**
+             * Volume
+             * @description Number of shares traded.
+             */
+            volume: number;
+            /**
+             * Dividends
+             * @description Dividend amount per share.
+             * @default 0
+             */
+            dividends: number;
+            /**
+             * Stock Splits
+             * @description Stock split ratio.
+             * @default 0
+             */
+            stock_splits: number;
+        };
+        /**
+         * OHLCVCoverage
+         * @description Coverage metadata for an OHLCV response.
+         */
+        OHLCVCoverage: {
+            /**
+             * Row Count
+             * @description Number of bars returned.
+             */
+            row_count: number;
+            /**
+             * Coverage Start
+             * @description Earliest trading_date in the response.
+             */
+            coverage_start?: string | null;
+            /**
+             * Coverage End
+             * @description Latest trading_date in the response.
+             */
+            coverage_end?: string | null;
+            /**
+             * Snapshot Date
+             * @description Ingestion date of the snapshot queried.
+             */
+            snapshot_date: string;
+            /**
+             * Truncated
+             * @description Whether the response was truncated by the row limit.
+             */
+            truncated?: boolean | null;
+        };
+        /**
+         * OHLCVResponse
+         * @description Full OHLCV response with metadata.
+         */
+        OHLCVResponse: {
+            /**
+             * Asset Id
+             * @description Canonical asset identifier.
+             */
+            asset_id: string;
+            /**
+             * Provider Symbol
+             * @description Verbatim provider symbol.
+             */
+            provider_symbol: string;
+            /**
+             * Dataset Id
+             * @description Dataset queried.
+             */
+            dataset_id: string;
+            /**
+             * Frequency
+             * @description Observation frequency.
+             */
+            frequency: string;
+            /**
+             * Price Adjustment
+             * @description Price adjustment type.
+             */
+            price_adjustment?: string | null;
+            /**
+             * Currency
+             * @description Currency code.
+             */
+            currency?: string | null;
+            /**
+             * Exchange Timezone
+             * @description Exchange timezone (IANA).
+             */
+            exchange_timezone: string;
+            /**
+             * Bars
+             * @description Ordered OHLCV bars (ascending by trading_date).
+             */
+            bars: components["schemas"]["OHLCVBar"][];
+            /** @description Coverage metadata. */
+            coverage: components["schemas"]["OHLCVCoverage"];
+        };
+        /**
+         * PaginatedAssets
+         * @description Paginated asset list response.
+         */
+        PaginatedAssets: {
+            /**
+             * Assets
+             * @description List of asset info objects.
+             */
+            assets: components["schemas"]["AssetInfo"][];
+            /**
+             * Pagination
+             * @description Pagination metadata.
+             */
+            pagination: {
+                [key: string]: unknown;
+            };
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -47,6 +475,135 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_datasets_endpoint_api_v1_datasets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetSummary"][];
+                };
+            };
+        };
+    };
+    get_dataset_detail_endpoint_api_v1_datasets__dataset_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dataset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_assets_endpoint_api_v1_assets_get: {
+        parameters: {
+            query?: {
+                /** @description Dataset to list assets for. */
+                dataset_id?: string;
+                /** @description Search query — filters by provider_symbol (case-insensitive substring). */
+                q?: string | null;
+                /** @description Maximum assets to return. */
+                limit?: number;
+                /** @description Number of assets to skip. */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAssets"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ohlcv_endpoint_api_v1_assets__asset_id__ohlcv_get: {
+        parameters: {
+            query?: {
+                /** @description Dataset to query. */
+                dataset_id?: string;
+                /** @description Start date (inclusive, ISO YYYY-MM-DD). */
+                start_date?: string | null;
+                /** @description End date (inclusive, ISO YYYY-MM-DD). */
+                end_date?: string | null;
+                /** @description Maximum row limit. */
+                max_rows?: number | null;
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OHLCVResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_check_api_v1_health_get: {
         parameters: {
             query?: never;

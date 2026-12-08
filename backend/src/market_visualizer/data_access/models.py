@@ -5,7 +5,7 @@ represent the canonical shape of query results returned to the
 application layer.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
