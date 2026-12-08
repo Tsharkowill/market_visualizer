@@ -212,7 +212,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 ## Milestone 3 — First complete visualization
 
 ### MV-009 — Build a reusable time-series chart
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-002, MV-004
 
 **Goal:** Render an interactive daily close-price time-series chart using React and D3.
