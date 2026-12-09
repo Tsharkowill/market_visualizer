@@ -9,6 +9,7 @@ results in memory so HTTP requests do not re-scan the lake on every call.
 Read-only: this module never writes to or modifies the lake directory.
 """
 
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -478,11 +479,4 @@ def verify_read_only(lake_root: Path | None = None) -> bool:
     if not lake_path.is_dir():
         return True  # Can't write to something that doesn't exist
 
-    # Attempt a harmless write check (touch a temp file and delete it)
-    test_file = lake_path / ".mv_readonly_check"
-    try:
-        test_file.touch()
-        test_file.unlink()
-        return False  # We could write — lake is not read-only
-    except (PermissionError, OSError):
-        return True  # We cannot write — lake is effectively read-only
+    return not os.access(lake_path, os.W_OK)

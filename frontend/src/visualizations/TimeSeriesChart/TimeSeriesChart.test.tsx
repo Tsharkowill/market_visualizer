@@ -109,12 +109,26 @@ describe('TimeSeriesChart', () => {
       fireEvent.mouseMove(overlay as SVGRectElement, { clientX: 150, clientY: 150 });
     });
 
-    // Tooltip data should be passed to the callback
+    // Tooltip data should be passed to the callback with valid payload
     await waitFor(() => {
-      // at least one call with non-null data
       const nonNullCalls = handler.mock.calls.filter(([d]) => d !== null);
       expect(nonNullCalls.length).toBeGreaterThan(0);
+      const payload = nonNullCalls[nonNullCalls.length - 1][0];
+      expect(payload.date).toMatch(/^2024-01-0[1-5]$/);
+      expect(typeof payload.close).toBe('number');
+      expect(payload.formattedPrice).toMatch(/^\$/);
     });
+
+    // Tooltip background rect must still exist and each line should be a separate <text>
+    const tooltipBg = container.querySelector('.tooltip-bg');
+    expect(tooltipBg).toBeInTheDocument();
+    expect(tooltipBg).toHaveAttribute('width', '160');
+    const tooltipLines = Array.from(container.querySelectorAll('.tooltip-text text')).map(
+      (el) => el.textContent,
+    );
+    expect(tooltipLines.some((t) => t?.startsWith('Date: 2024-01-'))).toBe(true);
+    expect(tooltipLines.some((t) => t?.startsWith('Close: $'))).toBe(true);
+    expect(tooltipLines.every((t) => !t?.includes('\n'))).toBe(true);
 
     // Move away should null it
     await act(async () => {
@@ -176,26 +190,57 @@ describe('TimeSeriesChartView', () => {
     const svg = container.querySelector('svg');
     expect(svg).toHaveAttribute('width', String(WIDTH));
   });
+
+  it('updates SVG width when ResizeObserver fires and disconnects on unmount', () => {
+    let resizeCallback: ResizeObserverCallback | null = null;
+    const observeSpy = vi.fn();
+    const disconnectSpy = vi.fn();
+    const originalRO = globalThis.ResizeObserver;
+
+    globalThis.ResizeObserver = vi.fn().mockImplementation((cb: ResizeObserverCallback) => {
+      resizeCallback = cb;
+      return {
+        observe: observeSpy,
+        unobserve: vi.fn(),
+        disconnect: disconnectSpy,
+      };
+    }) as unknown as typeof ResizeObserver;
+
+    try {
+      const { container, unmount } = render(
+        <TimeSeriesChartView data={DETERMINISTIC_DATA} isLoading={false} error={null} width={WIDTH} height={HEIGHT} />,
+      );
+      expect(observeSpy).toHaveBeenCalledTimes(1);
+      expect(resizeCallback).not.toBeNull();
+
+      act(() => {
+        resizeCallback!(
+          [{ contentRect: { width: 920 } } as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      });
+
+      const svg = container.querySelector('svg');
+      expect(svg).toHaveAttribute('width', '920');
+
+      unmount();
+      expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.ResizeObserver = originalRO;
+    }
+  });
 });
 
-// ── Date parsing correctness (no UTC shift) ──────────────────────────────────
+// ── Rendered date formatting (no UTC shift) ──────────────────────────────────
 
-describe('Date parsing', () => {
-  it('parses trading_date without UTC offset shift', () => {
-    // Verify that '2024-01-01' is stored as local midnight Jan 1, not Dec 31 17:00 UTC
-    const parts = '2024-01-01'.split('-').map(Number);
-    const date = new Date(parts[0], parts[1] - 1, parts[2]);
-    expect(date.getFullYear()).toBe(2024);
-    expect(date.getMonth()).toBe(0);
-    expect(date.getDate()).toBe(1);
-  });
-
-  it('formats dates back to YYYY-MM-DD consistently', () => {
-    const date = new Date(2024, 0, 1); // Jan 1
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    const formatted = `${y}-${m}-${d}`;
-    expect(formatted).toBe('2024-01-01');
+describe('Rendered date formatting', () => {
+  it('renders 2024-01-01 on the X-axis without shifting to 2023-12-31', () => {
+    const janData: OhlcvBar[] = [makeBar(1, 100), makeBar(2, 102)];
+    const { container } = render(
+      <TimeSeriesChart data={janData} width={WIDTH} height={HEIGHT} onTooltipChange={() => {}} />,
+    );
+    const tickTexts = Array.from(container.querySelectorAll('text')).map((el) => el.textContent);
+    expect(tickTexts).toContain('2024-01-01');
+    expect(tickTexts).not.toContain('2023-12-31');
   });
 });

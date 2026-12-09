@@ -15,21 +15,16 @@ export type OHLCVCoverage = components['schemas']['OHLCVCoverage']
 
 // ── Typed API helpers ────────────────────────────────────────────────────────
 
-interface ApiError {
-  code: string
-  message: string
-  details?: Record<string, unknown> | unknown[] | null
-}
-
 async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     // Try to extract the structured error envelope first
     const ct = response.headers.get('content-type') || ''
     if (ct.includes('application/json')) {
-      const body = await response.json()
-      const err = body as { error?: ApiError }
-      if (err.error) {
-        throw new Error(`[${err.error.code}] ${err.error.message}`)
+      const body = (await response.json()) as {
+        error?: { code?: string; message?: string }
+      }
+      if (body.error?.code && body.error?.message) {
+        throw new Error(`[${body.error.code}] ${body.error.message}`)
       }
     }
     throw new Error(`API error ${response.status}: ${response.statusText}`)
@@ -45,7 +40,7 @@ export async function fetchDatasets(): Promise<DatasetSummary[]> {
 }
 
 export async function fetchDatasetDetail(datasetId: string): Promise<DatasetDetail> {
-  const response = await fetch(`${API_BASE}/v1/datasets/${datasetId}`)
+  const response = await fetch(`${API_BASE}/v1/datasets/${encodeURIComponent(datasetId)}`)
   return parseResponse<DatasetDetail>(response)
 }
 
@@ -60,8 +55,8 @@ export async function fetchAssets(params?: {
   const searchParams = new URLSearchParams()
   if (params?.dataset_id) searchParams.set('dataset_id', params.dataset_id)
   if (params?.q !== undefined && params.q !== null) searchParams.set('q', params.q)
-  if (params?.limit) searchParams.set('limit', String(params.limit))
-  if (params?.offset) searchParams.set('offset', String(params.offset))
+  if (params?.limit !== undefined) searchParams.set('limit', String(params.limit))
+  if (params?.offset !== undefined) searchParams.set('offset', String(params.offset))
 
   const qs = searchParams.toString()
   const url = `${API_BASE}/v1/assets${qs ? `?${qs}` : ''}`

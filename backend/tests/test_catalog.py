@@ -958,10 +958,20 @@ class TestReadOnlyLake:
         # Nonexistent path → True (nothing to write to)
         assert verify_read_only(tmp_path / "no_such_path") is True
 
-        # Writable temp dir → False (we could write)
+        # Writable temp dir → False (we could write), and no files created
         writable = tmp_path / "writable"
         writable.mkdir()
         assert verify_read_only(writable) is False
+        assert list(writable.iterdir()) == []
+
+        # Read-only dir → True
+        readonly = tmp_path / "readonly"
+        readonly.mkdir()
+        readonly.chmod(0o555)
+        try:
+            assert verify_read_only(readonly) is True
+        finally:
+            readonly.chmod(0o755)
 
     def test_discovery_is_read_only(self, tmp_path: Path) -> None:
         """Discovering does not modify lake contents (no files added)."""

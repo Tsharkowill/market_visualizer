@@ -247,7 +247,7 @@ def resolve_and_query_ohlcv(
     except duckdb.Error as exc:
         raise DataAccessError(
             code="DUCKDB_ERROR",
-            message=f"DuckDB query failed for asset {asset_id}: {exc}",
+            message=f"Query failed for asset {asset_id}.",
             details={"asset_id": asset_id},
         ) from exc
 

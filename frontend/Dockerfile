@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY tsconfig.json tsconfig.tsbuildinfo index.html ./
+COPY tsconfig.json index.html ./
 COPY eslint.config.js ./
 COPY vite.config.ts ./
 COPY src/ ./src/

@@ -143,9 +143,6 @@ export function TimeSeriesChart({ data, width, height, onTooltipChange }: TimeSe
 
     const tooltipText = tooltipG.append('g').attr('class', 'tooltip-text').style('display', 'none');
     tooltipText.append('rect').attr('class', 'tooltip-bg').attr('rx', 4).attr('ry', 4).attr('fill', '#1e293b').attr('opacity', 0.9);
-    tooltipText.append('text').attr('class', 'tooltip-title').attr('fill', '#f1f5f9').attr('font-size', 11).attr('font-weight', 600);
-    tooltipText.append('text').attr('class', 'tooltip-price').attr('fill', '#94a3b8').attr('font-size', 10);
-    tooltipText.append('text').attr('class', 'tooltip-volume').attr('fill', '#94a3b8').attr('font-size', 10);
 
     // ── Interaction ──
     const bisectDate = d3.bisector<OhlcvBar, Date>((d) => parseLocalDate(d.trading_date)).center;
@@ -153,12 +150,25 @@ export function TimeSeriesChart({ data, width, height, onTooltipChange }: TimeSe
     function handleMouse(event: MouseEvent) {
       const [mx] = d3.pointer(event, overlay.node() as SVGRectElement);
       const xDate = xScale.invert(mx);
-      const i = bisectDate(data, xDate, 1);
-      if (i < 0 || i >= data.length) return;
-
-      const d0 = data[i - 1];
-      const d1 = data[i];
-      const d = xDate.getTime() - parseLocalDate(d0.trading_date).getTime() > parseLocalDate(d1.trading_date).getTime() - xDate.getTime() ? d1 : d0;
+      let d: OhlcvBar;
+      if (data.length === 1) {
+        d = data[0];
+      } else {
+        const i = bisectDate(data, xDate, 1);
+        if (i <= 0) {
+          d = data[0];
+        } else if (i >= data.length) {
+          d = data[data.length - 1];
+        } else {
+          const d0 = data[i - 1];
+          const d1 = data[i];
+          d =
+            xDate.getTime() - parseLocalDate(d0.trading_date).getTime() >
+            parseLocalDate(d1.trading_date).getTime() - xDate.getTime()
+              ? d1
+              : d0;
+        }
+      }
 
       const xPos = xScale(parseLocalDate(d.trading_date));
       const yPos = yScale(d.close);
@@ -169,14 +179,14 @@ export function TimeSeriesChart({ data, width, height, onTooltipChange }: TimeSe
 
       const formattedPrice = formatPrice(d.close);
       const formattedVolume = d.volume ? formatVolume(d.volume) : undefined;
-      const titleText = `Date: ${d.trading_date}\nClose: ${formattedPrice}`;
-      const priceText = formattedPrice;
-      const volumeText = formattedVolume ? `Volume: ${formattedVolume}` : '';
-
-      const lines = [titleText, priceText, volumeText].filter(Boolean);
+      const lines = [
+        `Date: ${d.trading_date}`,
+        `Close: ${formattedPrice}`,
+        formattedVolume ? `Volume: ${formattedVolume}` : '',
+      ].filter(Boolean);
 
       tooltipText.style('display', 'block');
-      tooltipText.selectAll('*').remove();
+      tooltipText.selectAll('text').remove();
 
       // Fixed tooltip sizing (jsdom doesn't support getComputedTextLength)
       const bgWidth = 160;

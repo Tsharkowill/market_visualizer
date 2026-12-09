@@ -15,4 +15,4 @@ COPY src/ ./src/
 ENV API_PORT=8000
 EXPOSE ${API_PORT}
 
-CMD uv run uvicorn market_visualizer.main:app --host 0.0.0.0 --port ${API_PORT}
+CMD uv run --frozen --no-dev uvicorn market_visualizer.main:app --host 0.0.0.0 --port ${API_PORT}

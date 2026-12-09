@@ -557,6 +557,28 @@ class TestErrorPaths:
         )
         assert response.status_code == 422
 
+    def test_duckdb_error_does_not_leak_paths_or_sql(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Forced duckdb.Error returns safe error without host paths or SQL."""
+        import duckdb
+
+        def _failing_connect(*_args: object, **_kwargs: object) -> object:
+            raise duckdb.Error(
+                "IO Error: Cannot open '/secret/host/path/ohlcv.parquet' "
+                "in SELECT * FROM read_parquet('/secret/host/path/ohlcv.parquet')"
+            )
+
+        monkeypatch.setattr(duckdb, "connect", _failing_connect)
+        response = client.get("/api/v1/assets/yfinance:AAPL/ohlcv")
+        assert response.status_code == 500
+        body = response.json()
+        assert body["error"]["code"] == "DUCKDB_ERROR"
+        raw = response.text
+        assert "/" not in raw
+        assert "SELECT" not in raw
+        assert "read_parquet" not in raw
+
 
 # ---------------------------------------------------------------------------
 # Helpers

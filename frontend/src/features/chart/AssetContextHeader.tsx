@@ -1,8 +1,8 @@
-import type { ChartDatasetInfo, ChartData } from './types'
+import type { DatasetDetail, OHLCVResponse } from '../../api/client'
 
 interface AssetContextHeaderProps {
-  data: ChartData | null
-  datasetInfo: ChartDatasetInfo | null
+  data: OHLCVResponse | null
+  datasetInfo: DatasetDetail | null
 }
 
 export function AssetContextHeader({ data, datasetInfo }: AssetContextHeaderProps) {
@@ -29,15 +29,15 @@ export function AssetContextHeader({ data, datasetInfo }: AssetContextHeaderProp
       <ContextField label="Adjustment" value={data.price_adjustment ?? 'N/A'} />
       <ContextField label="Currency" value={data.currency ?? 'N/A'} />
       <ContextField label="Timezone" value={data.exchange_timezone} />
-      <ContextField label="Bars" value={String(data.row_count)} />
-      <ContextField label="Snapshot" value={data.snapshot_date} />
-      {(data.coverage_start || data.coverage_end) && (
+      <ContextField label="Bars" value={String(data.coverage.row_count)} />
+      <ContextField label="Snapshot" value={data.coverage.snapshot_date} />
+      {(data.coverage.coverage_start || data.coverage.coverage_end) && (
         <ContextField
           label="Coverage"
-          value={`${data.coverage_start ?? '?'} → ${data.coverage_end ?? '?'}`}
+          value={`${data.coverage.coverage_start ?? '?'} → ${data.coverage.coverage_end ?? '?'}`}
         />
       )}
-      {data.truncated && <ContextField label="⚠" value="Truncated" />}
+      {data.coverage.truncated && <ContextField label="⚠" value="Truncated" />}
     </div>
   )
 }

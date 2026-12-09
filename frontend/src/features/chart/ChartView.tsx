@@ -1,9 +1,11 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   fetchAssets,
   fetchDatasetDetail,
   fetchOhlcv,
   type AssetInfo,
+  type DatasetDetail,
+  type OHLCVResponse,
 } from '../../api/client'
 import { TimeSeriesChartView } from '../../visualizations/TimeSeriesChart'
 import type { OhlcvBar } from '../../visualizations/TimeSeriesChart/types'
@@ -11,7 +13,7 @@ import type { OhlcvBar } from '../../visualizations/TimeSeriesChart/types'
 import { SearchableAssetSelector } from './SearchableAssetSelector'
 import { DateRangeControls } from './DateRangeControls'
 import { AssetContextHeader } from './AssetContextHeader'
-import type { DatePreset, ChartData, ChartDatasetInfo } from './types'
+import type { DatePreset } from './types'
 
 const DEFAULT_DATASET_ID = 'yfinance-eq-ohlcv'
 const ASSET_PAGE_SIZE = 200
@@ -47,16 +49,25 @@ function applyPreset(preset: DatePreset): { startDate: string; endDate: string }
 
 export function ChartView() {
   const [assets, setAssets] = useState<AssetInfo[]>([])
-  const [datasetInfo, setDatasetInfo] = useState<ChartDatasetInfo | null>(null)
+  const [datasetInfo, setDatasetInfo] = useState<DatasetDetail | null>(null)
   const [selectedAsset, setSelectedAsset] = useState<AssetInfo | null>(null)
   const { startDate, endDate } = getDefaultRange()
   const [dateRange, setDateRange] = useState({ startDate, endDate })
-  const [chartData, setChartData] = useState<ChartData | null>(null)
+  const [ohlcvData, setOhlcvData] = useState<OHLCVResponse | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loadingAssets, setLoadingAssets] = useState(false)
   const [assetQuery, setAssetQuery] = useState('')
   const [assetsError, setAssetsError] = useState<string | null>(null)
+  const ohlcvRequestSeqRef = useRef(0)
+  const isMountedRef = useRef(true)
+
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
   // Load dataset info on mount
   useEffect(() => {
@@ -64,19 +75,7 @@ export function ChartView() {
     fetchDatasetDetail(DEFAULT_DATASET_ID)
       .then((detailResp) => {
         if (cancelled) return
-        setDatasetInfo({
-          dataset_id: detailResp.dataset_id,
-          name: detailResp.name,
-          description: detailResp.description,
-          dataset_type: detailResp.dataset_type,
-          frequency: detailResp.frequency,
-          price_adjustment: detailResp.price_adjustment,
-          entity_type: detailResp.entity_type,
-          status: detailResp.status,
-          total_assets: detailResp.total_assets,
-          coverage_start: detailResp.coverage_start,
-          coverage_end: detailResp.coverage_end,
-        })
+        setDatasetInfo(detailResp)
       })
       .catch((err) => {
         if (cancelled) return
@@ -119,6 +118,7 @@ export function ChartView() {
 
   // Fetch OHLCV when asset or date range changes
   const fetchOhlcvData = useCallback(async (asset: AssetInfo, start: string, end: string) => {
+    const requestId = ++ohlcvRequestSeqRef.current
     setIsLoading(true)
     setError(null)
     try {
@@ -127,38 +127,35 @@ export function ChartView() {
         start_date: start,
         end_date: end,
       })
-      const bars: OhlcvBar[] = response.bars.map((bar) => ({
-        trading_date: bar.trading_date,
-        open: bar.open,
-        high: bar.high,
-        low: bar.low,
-        close: bar.close,
-        volume: bar.volume,
-        dividends: bar.dividends,
-        stock_splits: bar.stock_splits,
-      }))
-      setChartData({
-        bars,
-        coverage_start: response.coverage.coverage_start,
-        coverage_end: response.coverage.coverage_end,
-        snapshot_date: response.coverage.snapshot_date,
-        row_count: response.coverage.row_count,
-        asset_id: response.asset_id,
-        provider_symbol: response.provider_symbol,
-        dataset_id: response.dataset_id,
-        frequency: response.frequency,
-        price_adjustment: response.price_adjustment,
-        currency: response.currency,
-        exchange_timezone: response.exchange_timezone,
-        truncated: response.coverage.truncated,
-      })
+      if (!isMountedRef.current || requestId !== ohlcvRequestSeqRef.current) return
+      setOhlcvData(response)
     } catch (err) {
+      if (!isMountedRef.current || requestId !== ohlcvRequestSeqRef.current) return
       setError(err instanceof Error ? err.message : 'Failed to fetch OHLCV data')
-      setChartData(null)
+      setOhlcvData(null)
     } finally {
-      setIsLoading(false)
+      if (isMountedRef.current && requestId === ohlcvRequestSeqRef.current) {
+        setIsLoading(false)
+      }
     }
   }, [])
+
+  const chartBars: OhlcvBar[] = useMemo(
+    () =>
+      ohlcvData
+        ? ohlcvData.bars.map((bar) => ({
+            trading_date: bar.trading_date,
+            open: bar.open,
+            high: bar.high,
+            low: bar.low,
+            close: bar.close,
+            volume: bar.volume,
+            dividends: bar.dividends,
+            stock_splits: bar.stock_splits,
+          }))
+        : [],
+    [ohlcvData],
+  )
 
   const handleAssetSelect = useCallback(
     (asset: AssetInfo) => {
@@ -229,12 +226,12 @@ export function ChartView() {
       </div>
 
       {/* Asset / dataset context */}
-      <AssetContextHeader data={chartData} datasetInfo={datasetInfo} />
+      <AssetContextHeader data={ohlcvData} datasetInfo={datasetInfo} />
 
       {/* Chart area */}
-      {chartData && chartData.bars.length > 0 && !error && (
+      {ohlcvData && chartBars.length > 0 && !error && (
         <TimeSeriesChartView
-          data={chartData.bars}
+          data={chartBars}
           isLoading={isLoading}
           error={error}
           width={1000}
@@ -243,7 +240,7 @@ export function ChartView() {
       )}
 
       {/* No data available (not loading) */}
-      {(!chartData || chartData.bars.length === 0) && !isLoading && !error && selectedAsset && (
+      {(!ohlcvData || chartBars.length === 0) && !isLoading && !error && selectedAsset && (
         <div
           data-testid="chart-no-data"
           style={{

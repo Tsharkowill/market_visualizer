@@ -11,17 +11,16 @@ Usage:
 """
 
 import argparse
-import json
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-_BACKEND_ROOT = Path(__file__).resolve().parent.parent / "backend"
-_FRONTEND_ROOT = Path(__file__).resolve().parent.parent / "frontend"
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+_BACKEND_ROOT = _REPO_ROOT / "backend"
+_FRONTEND_ROOT = _REPO_ROOT / "frontend"
 GENERATED_TS = _FRONTEND_ROOT / "src" / "api" / "generated.ts"
-_OPENAPI_EXPORT = "backend/openapi.json"  # matches export_openapi.py default
+_OPENAPI_EXPORT = str(_BACKEND_ROOT / "openapi.json")  # matches export_openapi.py default
 
 
 def run_command(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
@@ -40,34 +39,32 @@ def main() -> None:
         default=_OPENAPI_EXPORT,
         help="Path to the committed OpenAPI JSON (default: backend/openapi.json)",
     )
-    args = parser.parse_args()
+    parser.parse_args()
 
-    # Step 1: Export fresh OpenAPI schema.
+    # Step 1 & 2: Export fresh OpenAPI schema and regenerate TS types in a temp dir.
     export_script = Path(__file__).resolve().parent / "export_openapi.py"
-    tmp_openapi = Path(tempfile.mktemp(suffix=".json"))
-    run_command(
-        [sys.executable, str(export_script), "--output", str(tmp_openapi)],
-        cwd=Path(__file__).resolve().parent.parent,
-    )
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp_dir = Path(tmpdir)
+        tmp_openapi = tmp_dir / "openapi.json"
+        run_command(
+            [sys.executable, str(export_script), "--output", str(tmp_openapi)],
+            cwd=_REPO_ROOT,
+        )
 
-    # Step 2: Regenerate TypeScript types from the fresh export.
-    tmp_ts = Path(tempfile.mktemp(suffix=".ts"))
-    run_command(
-        ["npx", "openapi-typescript", str(tmp_openapi), "--output", str(tmp_ts)],
-        cwd=_FRONTEND_ROOT,
-    )
+        tmp_ts = tmp_dir / "generated.ts"
+        run_command(
+            ["npx", "openapi-typescript", str(tmp_openapi), "--output", str(tmp_ts)],
+            cwd=_FRONTEND_ROOT,
+        )
 
-    # Step 3: Compare against the committed generated.ts.
-    if tmp_ts.read_text() == GENERATED_TS.read_text():
-        print("Generated types are up to date.")
-    else:
-        print("Generated types are STALE. Run `npm run generate:types` to regenerate.")
-        print(f"Expected:  {GENERATED_TS}")
-        print(f"Regenerated: {tmp_ts}")
-        sys.exit(1)
-    # Cleanup temp files.
-    tmp_openapi.unlink(missing_ok=True)
-    tmp_ts.unlink(missing_ok=True)
+        # Step 3: Compare against the committed generated.ts.
+        if tmp_ts.read_text() == GENERATED_TS.read_text():
+            print("Generated types are up to date.")
+        else:
+            print("Generated types are STALE. Run `npm run generate:types` to regenerate.")
+            print(f"Expected:  {GENERATED_TS}")
+            print(f"Regenerated: {tmp_ts}")
+            sys.exit(1)
 
 
 if __name__ == "__main__":

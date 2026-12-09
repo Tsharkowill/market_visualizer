@@ -69,9 +69,10 @@ def map_error(exc: Exception) -> ErrorDetails:
         )
     if isinstance(exc, DataAccessError):
         code = getattr(exc, "code", "DATA_ACCESS_ERROR")
+        safe_message = "Failed to query market data." if code == "DUCKDB_ERROR" else str(exc)
         return ErrorDetails(
             code=code,
-            message=str(exc),
+            message=safe_message,
             details=getattr(exc, "details", None),
         )
     # Catch-all — never expose internals

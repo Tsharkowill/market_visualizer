@@ -175,7 +175,14 @@ relevant_docs_for_ticket() {
       ;;
     MV-011|MV-012|MV-013)
       echo "- AGENTS.md"
+      echo "- docs/DESIGN_M4_M6.md"
       echo "- docs/DATA_MODEL.md"
+      echo "- docs/MODULES.md"
+      ;;
+    MV-014|MV-015|MV-016|MV-017|MV-018|MV-019)
+      echo "- AGENTS.md"
+      echo "- docs/DESIGN_M4_M6.md"
+      echo "- docs/API_CONTRACTS.md"
       echo "- docs/MODULES.md"
       ;;
     *)

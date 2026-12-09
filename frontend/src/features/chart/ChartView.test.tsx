@@ -5,7 +5,6 @@ import { SearchableAssetSelector } from './SearchableAssetSelector'
 import { DateRangeControls } from './DateRangeControls'
 import { AssetContextHeader } from './AssetContextHeader'
 import type { AssetInfo, OHLCVResponse, DatasetDetail } from '../../api/client'
-import type { ChartData, ChartDatasetInfo } from './types'
 
 // ── Mock data ────────────────────────────────────────────────────────────────
 
@@ -54,20 +53,6 @@ const MOCK_DATASET_DETAIL: DatasetDetail = {
   empty_tickers: 0,
   snapshots_discovered: 3,
   diagnostics_summary: {},
-}
-
-const MOCK_ASSET_INFO: ChartDatasetInfo = {
-  dataset_id: 'yfinance-eq-ohlcv',
-  name: 'YFinance Equity OHLCV',
-  description: 'Daily OHLCV data from yfinance.',
-  dataset_type: 'ohlcv',
-  frequency: '1d',
-  price_adjustment: 'split_and_dividend_adjusted',
-  entity_type: 'equity',
-  status: 'active',
-  total_assets: 3,
-  coverage_start: '1980-01-02',
-  coverage_end: '2025-01-15',
 }
 
 function makeOhlcvResponse(assetId: string, barCount = 3): OHLCVResponse {
@@ -244,20 +229,9 @@ describe('DateRangeControls', () => {
 // ── AssetContextHeader tests ─────────────────────────────────────────────────
 
 describe('AssetContextHeader', () => {
-  it('renders context fields for a chart data object', () => {
-    const mockData: ChartData = {
-      bars: [],
-      asset_id: 'yfinance:AAPL',
-      provider_symbol: 'AAPL',
-      dataset_id: 'yfinance-eq-ohlcv',
-      frequency: '1d',
-      price_adjustment: 'split_and_dividend_adjusted',
-      currency: 'USD',
-      exchange_timezone: 'America/New_York',
-      row_count: 100,
-      snapshot_date: '2025-01-15',
-    }
-    render(<AssetContextHeader data={mockData} datasetInfo={MOCK_ASSET_INFO} />)
+  it('renders context fields for an OHLCV response', () => {
+    const mockData = makeOhlcvResponse('yfinance:AAPL', 100)
+    render(<AssetContextHeader data={mockData} datasetInfo={MOCK_DATASET_DETAIL} />)
     expect(screen.getByTestId('asset-context-header')).toBeInTheDocument()
     expect(screen.getByText('yfinance:AAPL')).toBeInTheDocument()
     expect(screen.getByText('AAPL')).toBeInTheDocument()
@@ -328,10 +302,60 @@ describe('ChartView', () => {
       fireEvent.click(screen.getByTestId('asset-option-yfinance:AAPL'))
     })
 
-    // Should show the context header (data + datasetInfo both set)
+    // Should show the context header (data + datasetInfo both set) and pass expected args
     await waitFor(() => {
       expect(screen.getByTestId('asset-context-header')).toBeInTheDocument()
     })
+    expect(fetchOhlcv).toHaveBeenCalledWith('yfinance:AAPL', {
+      dataset_id: 'yfinance-eq-ohlcv',
+      start_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      end_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    })
+  })
+
+  it('ignores stale out-of-order fetchOhlcv responses', async () => {
+    vi.mocked(fetchAssets).mockResolvedValue({
+      assets: MOCK_ASSETS,
+      pagination: { total: 3, limit: 1000, offset: 0, has_more: false },
+    })
+    vi.mocked(fetchDatasetDetail).mockResolvedValue(MOCK_DATASET_DETAIL)
+
+    let resolveFirst!: (val: OHLCVResponse) => void
+    let resolveSecond!: (val: OHLCVResponse) => void
+    vi.mocked(fetchOhlcv)
+      .mockImplementationOnce(
+        () =>
+          new Promise<OHLCVResponse>((r) => {
+            resolveFirst = r
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<OHLCVResponse>((r) => {
+            resolveSecond = r
+          }),
+      )
+
+    render(<ChartView />)
+    await waitFor(() => {
+      expect(screen.getByTestId('asset-option-yfinance:AAPL')).toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByTestId('asset-option-yfinance:AAPL'))
+    fireEvent.click(screen.getByTestId('asset-option-yfinance:MSFT'))
+
+    await act(async () => {
+      resolveSecond(makeOhlcvResponse('yfinance:MSFT'))
+    })
+    await waitFor(() => {
+      expect(screen.getByTestId('asset-context-header')).toHaveTextContent('yfinance:MSFT')
+    })
+
+    await act(async () => {
+      resolveFirst(makeOhlcvResponse('yfinance:AAPL'))
+    })
+    expect(screen.getByTestId('asset-context-header')).toHaveTextContent('yfinance:MSFT')
+    expect(screen.getByTestId('asset-context-header')).not.toHaveTextContent('yfinance:AAPL')
   })
 
   it('shows "No data available" for empty OHLCV range', async () => {
