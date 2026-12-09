@@ -266,41 +266,54 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 
 ## Milestone 4 — Asset management
 
+> **Design Authority:** Read `docs/DESIGN_M4_M6.md` before implementing any ticket in Milestones 4–6 (`MV-011`–`MV-019`). All schemas, math formulas, alignment rules, and export contracts are locked there. Milestones 4–6 remain scoped to `yfinance-eq-ohlcv` only (keeping schemas extensible for future `coingecko`/`macro` datasets).
+
 ### MV-011 — Add SQLite application metadata foundation
 **Status:** TODO  
 **Dependencies:** MV-002, MV-003
 
-**Goal:** Introduce persistent SQLite storage for application-owned metadata.
+**Goal:** Introduce persistent SQLite storage for application-owned metadata following `docs/DESIGN_M4_M6.md §2`.
 
-**Scope:** Configure database file outside container lifecycle; add schema migration tooling; establish connection lifecycle; add minimal persistence test.
+**Scope:**
+- Implement SQLite connection lifecycle under `backend/src/market_visualizer/storage/` using Python stdlib `sqlite3` (`PRAGMA foreign_keys = ON`, `PRAGMA journal_mode = WAL`, `busy_timeout = 5000`).
+- Read DB path from `settings.sqlite_db_path` (default `${APP_DATA_DIR}/market_visualizer.db`), creating parent directories if needed.
+- Add a lightweight numbered `.sql` migration runner (`storage/migrations/001_...sql`) tracked in `schema_migrations`, executed idempotently at startup and via an explicit `apply_migrations` helper.
+- Verify persistence across container restarts in Docker Compose (`/data/app`).
 
-**Non-goals:** No market data in SQLite and no large repository abstraction framework.
+**Non-goals:** No market data in SQLite, no SQLAlchemy/Alembic or heavy ORM/repository framework.
 
-**Acceptance criteria:** Database created at configured path; migrations repeatable; data survives container restart; tests use temporary SQLite databases.
+**Acceptance criteria:** Database created at configured path; migrations run idempotently and repeatably; foreign keys and WAL mode verified; data survives container restart; tests use temporary SQLite databases (`tmp_path`).
 
 ### MV-012 — Implement canonical asset registry
 **Status:** TODO  
-**Dependencies:** MV-011, MV-001
+**Dependencies:** MV-011, MV-006, MV-007
 
-**Goal:** Establish stable asset identity independent of ticker symbols.
+**Goal:** Establish stable canonical asset identity in SQLite independent of bare ticker symbols (`docs/DESIGN_M4_M6.md §3`).
 
-**Scope:** Inspect current lake identifiers; define canonical asset model and provider identifier mapping; add lookup by canonical ID and provider identifier; preserve exchange/provider context.
+**Scope:**
+- Add SQLite migration for `assets` and `asset_provider_mappings` tables using deterministic namespaced canonical IDs (`yfinance:{TICKER}`, e.g., `yfinance:AAPL`, `yfinance:AAUC.TO`) backed by `asset_provider_mappings(provider, provider_symbol, dataset_id -> asset_id)`.
+- Automatically upsert discovered `yfinance-eq-ohlcv` assets idempotently into SQLite on startup and catalog refresh without clobbering user metadata/tags/collections.
+- Add lookup by canonical `asset_id` and by `(provider, provider_symbol)` under `backend/src/market_visualizer/assets/`, and resolve OHLCV queries through the canonical registry.
+- Preserve exchange/country/currency context where unambiguously derivable (`.TO` → `TSX`/`CA`/`CAD`, keeping `TICKER` and `TICKER.TO` distinct).
 
-**Non-goals:** No automated global security-master ingestion or fuzzy identity matching without review.
+**Non-goals:** No automated global security-master ingestion, opaque UUID migration, or fuzzy identity matching.
 
-**Acceptance criteria:** Same-symbol assets on different exchanges/providers can be distinguished; provider identifiers map to canonical IDs; initial OHLCV records resolve to canonical assets; tests cover duplicate symbols and missing mappings.
+**Acceptance criteria:** `TICKER` and `TICKER.TO` resolve as distinct canonical assets; provider identifiers map to canonical IDs; startup/refresh upsert is idempotent; OHLCV queries resolve via canonical assets; tests cover duplicate symbols across suffixes, idempotent re-sync, and missing mappings.
 
 ### MV-013 — Add classifications, custom tags, and asset collections
 **Status:** TODO  
 **Dependencies:** MV-012
 
-**Goal:** Support asset organization and reusable collections.
+**Goal:** Support asset organization via provenance-tracked provider classifications, many-to-many custom tags, and ordered saved collections (`docs/DESIGN_M4_M6.md §4`).
 
-**Scope:** Separate provider classifications from custom tags; implement many-to-many tag assignments; implement saved asset collections/watchlists; add minimal API operations.
+**Scope:**
+- Add SQLite migration for `provider_classifications` (`scheme IN ('exchange', 'country', 'currency', 'sector', 'industry')` with `provider` and `provenance`), `tags` + `asset_tags` (many-to-many with normalized unique `slug`), and `collections` + `collection_items` (ordered by `position ASC`).
+- Auto-populate deterministic exchange/country/currency provider classifications from unambiguous Yahoo symbol suffixes during sync (deferring sector/industry enrichment to a later seed/upstream feed).
+- Add thin `/api/v1` REST endpoints for tags, asset-tag assignments, provider classification listing, and collection CRUD/reordering, then regenerate `frontend/src/api/generated.ts`.
 
-**Non-goals:** No AI tag generation, dynamic tag engine, or elaborate taxonomy editor.
+**Non-goals:** No AI tag generation, dynamic tag engine, sector/industry scraping or seed-file ingestion, or elaborate taxonomy editor.
 
-**Acceptance criteria:** Assets support multiple tags; tags apply to multiple assets; provider classifications retain provenance; collections support create/read/update and ordered membership if needed; persistence tests cover relationships.
+**Acceptance criteria:** Assets support multiple tags and tags apply to multiple assets; provider classifications remain separate from custom tags and retain provenance; collections support create/read/update/delete and ordered membership; transactional persistence tests cover relationships and cascade/delete rules; OpenAPI/TS staleness check passes.
 
 ---
 
@@ -308,39 +321,58 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 
 ### MV-014 — Build initial Market Explorer
 **Status:** TODO  
-**Dependencies:** MV-012, MV-013
+**Dependencies:** MV-012, MV-013, MV-010
 
-**Goal:** Provide a first usable asset discovery interface.
+**Goal:** Provide a first usable asset discovery interface backed by canonical assets, classifications, tags, and collections (`docs/DESIGN_M4_M6.md §4`).
 
-**Scope:** Browse/search supported assets; filter by provider classifications and custom tags; add assets to saved collections; use bounded/paginated API responses.
+**Scope:**
+- Extend `GET /api/v1/assets` with bounded pagination (`limit` default 50, max 200) and combinable filters: text search `q`, provider classifications (`exchange`, `currency`, `country`, plus `sector`/`industry` pass-through), custom tags, and `collection_id`.
+- Build the initial Market Explorer view under `frontend/src/features/explorer/` using generated API types to browse/search assets, combine exchange/currency + custom tag filters, create/apply custom tags, and add selected assets into saved collections.
 
-**Non-goals:** No full screening expression builder, dynamic classifications, or AI-assisted discovery.
+**Non-goals:** No full screening expression builder, dynamic classifications, sector/industry enrichment UI, or AI-assisted discovery.
 
-**Acceptance criteria:** Search/filter supported assets; combine filters; bound results; save selected assets into a collection.
+**Acceptance criteria:** Users can search and combine classification/tag/collection filters; API responses are bounded/paginated; users can save selected assets into a collection; frontend mocked API tests + backend filter tests + OpenAPI/TS staleness check pass.
 
 ### MV-015 — Implement initial reusable analytics primitives
 **Status:** TODO  
 **Dependencies:** MV-007
 
-**Goal:** Add a small set of backend analytical functions with explicit semantics.
+**Goal:** Add six pure-Python backend analytical functions with locked mathematical semantics (`docs/DESIGN_M4_M6.md §5`).
 
-**Scope:** Initial returns, rolling mean, volatility, and drawdown calculations as separately tested Python functions. Define parameters, output columns, units, and missing-data behaviour.
+**Scope:**
+- Implement 6 single-series primitives under `backend/src/market_visualizer/analytics/` (zero FastAPI imports):
+  1. `returns` (`method="simple" | "log"`, default `"simple"`, decimal fractions)
+  2. `sma` (rolling mean, strict `min_periods=window`)
+  3. `ema` (`alpha = 2 / (window + 1)`, SMA-seeded at index `window - 1`)
+  4. `rsi` (Wilder's smoothing `alpha = 1 / window`, default `14`, range `0–100`, `50.0` when flat, `100.0` when `avg_loss == 0` and `avg_gain > 0`)
+  5. `rolling_volatility` (sample std `ddof=1` of simple returns, `annualization_factor: int | None = 252`)
+  6. `drawdown` (peak-to-trough on adjusted `close`, values `<= 0.0`, plus `max_drawdown` / `peak_date` / `trough_date`)
+- Strict full-window warmup emitting `None` (JSON `null`), never `NaN` or `Inf`; explicit input/output typed models with units and parameters.
+- **Workflow note:** Write the deterministic golden test suite first, then implement against it.
 
-**Non-goals:** No arbitrary custom formulas, machine learning, or huge indicator catalogue.
+**Non-goals:** No arbitrary custom formulas, machine learning, correlations (handled in `MV-016`), or chart UI.
 
-**Acceptance criteria:** Documented input/output semantics; deterministic fixtures verify outputs; missing values and insufficient lookback are explicit; functions import without starting FastAPI.
+**Acceptance criteria:** Golden test suite passes for all 6 primitives including warmup, flat-series, zero/negative-price, and invalid-window edge cases; zero `NaN`/`Inf` outputs; functions import and run without FastAPI.
 
 ### MV-016 — Add cross-asset comparison foundation
 **Status:** TODO  
 **Dependencies:** MV-015, MV-012
 
-**Goal:** Compare a small selection of assets on aligned time axes.
+**Goal:** Compare 2–10 canonical assets on aligned daily calendars with normalized performance and pairwise return correlations (`docs/DESIGN_M4_M6.md §6`).
 
-**Scope:** Retrieve multiple canonical assets; define date alignment and missing-observation behaviour; support normalized/relative performance; return typed comparison results.
+**Scope:**
+- Implement multi-asset alignment and comparison under `analytics/comparisons/` + `application/` + thin `/api/v1` comparison endpoint:
+  - Bounded to 2–10 assets and max `20000` aligned dates.
+  - Calendar alignment: `alignment="inner"` (default, intersection of trading dates) and `alignment="outer_null"` (opt-in union with `null` gaps; no forward-fill).
+  - Normalization: `normalization="base_100"` (default, `100.0` on first common non-null date), `"cumulative_return"`, or `"raw"`.
+  - Pairwise Pearson return correlation matrix (+ optional rolling correlation window) on aligned simple returns (never raw prices).
+  - Preserve per-series `currency`/`exchange`/`snapshot_date` and emit structured `warnings` (`MIXED_CURRENCIES`, `UNKNOWN_CURRENCY`, `PARTIAL_DATE_OVERLAP`, `DROPPED_NON_COMMON_DATES`, `NO_COMMON_DATES`).
+- Re-export OpenAPI and regenerate `frontend/src/api/generated.ts`.
+- **Workflow note:** Write deterministic golden tests (including US vs. `.TO` holiday misalignment, zero-overlap, and USD/CAD warning cases) before implementation.
 
-**Non-goals:** No correlation network or advanced statistical suite; do not assume common currency/frequency.
+**Non-goals:** No silent FX conversion, forward-fill alignment, intraday resampling, correlation network UI, or chart UI.
 
-**Acceptance criteria:** Multiple assets compare over requested period; alignment/missing-data semantics documented and tested; normalization baseline explicit; currency/frequency caveats preserved.
+**Acceptance criteria:** Golden tests pass for `inner`/`outer_null` alignment, `base_100`/`cumulative_return`/`raw`, pairwise + rolling return correlation, zero-overlap handling, and mixed-currency/dropped-date warnings; OpenAPI/TS staleness check passes.
 
 ---
 
@@ -348,39 +380,53 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 
 ### MV-017 — Define versioned visualization/workspace configuration
 **Status:** TODO  
-**Dependencies:** MV-011, MV-009
+**Dependencies:** MV-011, MV-009, MV-015, MV-016
 
-**Goal:** Persist reusable visualization configurations and workspace layouts.
+**Goal:** Persist versioned, validated visualization configurations and workspace layouts in SQLite (`docs/DESIGN_M4_M6.md §7`).
 
-**Scope:** Define schema/version; workspace layout and component references; persist/retrieve in SQLite; validate on load.
+**Scope:**
+- Add SQLite migration for separate `visualization_configs` and `workspaces` tables.
+- Define Pydantic `schema_version: 1` models validated on both write and read:
+  - Visualization discriminated union: `kind="price_time_series"` (single asset + `date_range` + optional `sma`/`ema` overlays) and `kind="asset_comparison"` (2–10 assets + `date_range` + `alignment` + `normalization`).
+  - Workspace layout: ordered 1-or-2-column stack (`type="stack"`, `columns: 1 | 2`, `panels: [{panel_id, visualization_id, order, span}]`) referencing `visualization_configs` IDs.
+- Add thin `/api/v1` CRUD endpoints for visualization configs and workspaces, rejecting broken references, unsupported schema versions, or malformed configs with structured `VALIDATION_ERROR` responses.
+- Re-export OpenAPI and regenerate `frontend/src/api/generated.ts`.
 
-**Non-goals:** No drag-and-drop editor, plugin framework, or saved screening configurations.
+**Non-goals:** No freeform `(x, y, w, h)` drag-and-drop grid, plugin framework, saved screening configs, or duplicating market-data rows.
 
-**Acceptance criteria:** Workspace stores references to visualization configurations; configuration is versioned and validated; saving does not duplicate market-data rows; invalid configuration gives useful feedback.
+**Acceptance criteria:** Workspaces reference `visualization_configs` IDs; `schema_version: 1` is validated on save and load; saving never embeds market-data rows; invalid/unsupported configs return structured error feedback; SQLite persistence + API contract tests + OpenAPI/TS staleness check pass.
 
 ### MV-018 — Build initial workspace UI
 **Status:** TODO  
 **Dependencies:** MV-017, MV-010
 
-**Goal:** Compose and save a simple workspace containing reusable visualizations.
+**Goal:** Compose, render, and save a simple stack-layout workspace containing reusable price charts with optional SMA/EMA overlays (`docs/DESIGN_M4_M6.md §7`).
 
-**Scope:** Create, rename, open, and save workspace; add first chart component; restore chart configuration on reload.
+**Scope:**
+- Build workspace management UI under `frontend/src/features/workspaces/` using generated API types: create, rename, open, delete, and manually save workspaces.
+- Support adding, configuring, reordering, and removing `price_time_series` panels in the 1-or-2-column stack layout.
+- Extend the reusable `MV-009` D3 chart component (via optional typed overlay props) to render same-axis `SMA` and `EMA` overlay lines computed by the backend (`MV-015`), and restore full panel configs on reload/restart.
 
-**Non-goals:** No complex responsive layout editor or collaboration.
+**Non-goals:** No drag-and-drop grid editor, multi-line `asset_comparison` panel UI, separate-axis sub-panel indicators (RSI/drawdown/volatility), or real-time collaboration.
 
-**Acceptance criteria:** Workspace survives browser/application restart; chart configuration restored; workspace stores references/configuration, not duplicated data.
+**Acceptance criteria:** Workspaces and `price_time_series` + SMA/EMA overlay configs survive browser/application restart; workspaces store configuration references only; frontend mocked integration tests + `tsc --noEmit` + `eslint` + `vitest` pass.
 
 ### MV-019 — Add data export and documented Python access
 **Status:** TODO  
-**Dependencies:** MV-007, MV-015
+**Dependencies:** MV-007, MV-015, MV-016
 
-**Goal:** Make queried data and analytical results reusable outside the UI.
+**Goal:** Make bounded query and analytical results reusable outside the UI via CSV/Parquet export and documented direct Python access (`docs/DESIGN_M4_M6.md §8`).
 
-**Scope:** CSV and Parquet export for bounded query/analysis results; document Python use of catalog, data access, and analytics; preserve identifiers, timestamps, units, and provenance.
+**Scope:**
+- Add bounded CSV and Parquet export endpoints (and service helpers) for single-asset OHLCV (+ optional `MV-015` indicators) and `MV-016` comparisons:
+  - Plain RFC 4180 CSV (no `#` comment headers) with explicit tidy provenance columns (`asset_id`, `dataset_id`, `trading_date`, `currency`, `price_adjustment`, `snapshot_date`, ...) + safe `X-MV-*` headers.
+  - Parquet with tidy columns + UTF-8 Arrow schema key-value metadata (`mv.*`).
+  - Enforce bounds (`max_rows = 20000`, `max_assets = 10`); reject unbounded full-lake requests.
+- Add concise Python interoperability documentation and verified runnable examples (`docs/PYTHON_ACCESS.md` or scripts) demonstrating catalog lookup, OHLCV retrieval, `MV-015` analytics, and `MV-016` comparisons without running FastAPI.
 
-**Non-goals:** No notebook execution inside app and no unbounded full-lake export.
+**Non-goals:** No in-app notebook execution and no unbounded full-lake export.
 
-**Acceptance criteria:** User can export selected result to CSV and Parquet; key metadata/semantics preserved; Python examples work without HTTP server; export limits documented.
+**Acceptance criteria:** CSV loads cleanly without special comment flags; Parquet preserves tidy columns and Arrow `mv.*` metadata; bounds are enforced and documented; Python examples execute cleanly against temp fixtures without starting HTTP server.
 
 ---
 

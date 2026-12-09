@@ -13,6 +13,7 @@ Before writing code for any ticket, read only what applies in this order:
    - `docs/MODULES.md` — directory layout & dependency rules.
    - `docs/API_CONTRACTS.md` — `/api/v1` REST, OpenAPI/TS generation, error model.
    - `docs/DATA_MODEL.md` — canonical asset IDs, catalog, SQLite metadata.
+   - `docs/DESIGN_M4_M6.md` — locked Milestone 4–6 (`MV-011`–`MV-019`) schemas, math formulas, comparison rules, and export contracts.
    - `docs/DEVELOPMENT_WORKFLOW.md` — workflow & testing rules.
 4. Existing code and tests in the areas you plan to touch.
 
