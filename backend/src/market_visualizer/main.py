@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -9,8 +10,15 @@ from pydantic import BaseModel
 from market_visualizer import __version__
 from market_visualizer.api.routes.assets_routes import router as assets_router
 from market_visualizer.api.routes.datasets_routes import router as datasets_router
+from market_visualizer.assets.registry import sync_from_discovery
+from market_visualizer.catalog.discovery import refresh_discovery
+from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
 from market_visualizer.exceptions import ErrorDetails
 from market_visualizer.settings import settings
+from market_visualizer.storage.connection import get_connection
+from market_visualizer.storage.migrations import apply_migrations
+
+logger = logging.getLogger(__name__)
 
 
 class HealthResponse(BaseModel):
@@ -23,8 +31,23 @@ class HealthResponse(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan — startup/shutdown hooks."""
-    # Startup: log configuration (no secrets)
+    # Startup: configure settings, run database migrations, and sync asset registry
     app.state.settings = settings
+    conn = get_connection(settings.sqlite_db_path)
+    apply_migrations(conn)
+
+    # Sync discovered assets into the canonical registry
+    # Re-discover to ensure the cache is fresh, then upsert into SQLite
+    refresh_discovery("yfinance-eq-ohlcv", lake_root=Path(settings.market_data_lake_path))
+    from market_visualizer.catalog.discovery import get_discovery_result
+
+    discovery = get_discovery_result("yfinance-eq-ohlcv")
+    if discovery is not None:
+        new_count = sync_from_discovery(conn, discovery)
+        logger.info("Asset registry synced: %d new assets", new_count)
+
+    conn.close()
+    logger.info("SQLite migrations applied successfully")
     yield
     # Shutdown: nothing to clean up yet
 

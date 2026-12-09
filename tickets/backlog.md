@@ -269,7 +269,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 > **Design Authority:** Read `docs/DESIGN_M4_M6.md` before implementing any ticket in Milestones 4–6 (`MV-011`–`MV-019`). All schemas, math formulas, alignment rules, and export contracts are locked there. Milestones 4–6 remain scoped to `yfinance-eq-ohlcv` only (keeping schemas extensible for future `coingecko`/`macro` datasets).
 
 ### MV-011 — Add SQLite application metadata foundation
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-002, MV-003
 
 **Goal:** Introduce persistent SQLite storage for application-owned metadata following `docs/DESIGN_M4_M6.md §2`.

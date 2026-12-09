@@ -6,7 +6,9 @@ No FastAPI or HTTP objects — importable from any Python client.
 """
 
 from datetime import date
+from pathlib import Path
 
+from market_visualizer.assets.registry import lookup_asset
 from market_visualizer.catalog.registry import get_dataset_definition
 from market_visualizer.data_access.exceptions import (
     DataAccessError,
@@ -16,15 +18,6 @@ from market_visualizer.data_access.ohlcv import (
     resolve_and_query_ohlcv,
 )
 from market_visualizer.settings import settings
-
-
-def _currency_for(provider_symbol: str, dataset_currency: str | None) -> str | None:
-    """Currency only when unambiguous: ``.TO`` is CAD, suffix-less is the dataset default."""
-    if provider_symbol.endswith(".TO"):
-        return "CAD"
-    if "." in provider_symbol:
-        return None
-    return dataset_currency
 
 
 def get_ohlcv(
@@ -80,6 +73,17 @@ def get_ohlcv(
         dataset_id=dataset_id,
     )
 
+    # Look up canonical asset metadata from the registry (if DB is available)
+    asset_meta = None
+    if settings.sqlite_db_path:
+        from market_visualizer.storage.connection import get_connection
+
+        db_conn = get_connection(settings.sqlite_db_path)
+        try:
+            asset_meta = lookup_asset(db_conn, asset_id)
+        finally:
+            db_conn.close()
+
     # Build serializable response
     bars = [
         {
@@ -95,13 +99,25 @@ def get_ohlcv(
         for bar in result.bars
     ]
 
+    # Prefer registry metadata over derived suffix-based inference
+    currency = None
+    if asset_meta and asset_meta.currency:
+        currency = asset_meta.currency
+    else:
+        currency = _currency_for(result.provider_symbol, ds_def.currency)
+
+    primary_exchange = None
+    if asset_meta and asset_meta.primary_exchange:
+        primary_exchange = asset_meta.primary_exchange
+
     return {
         "asset_id": result.asset_id,
         "provider_symbol": result.provider_symbol,
         "dataset_id": dataset_id,
         "frequency": ds_def.frequency.value,
         "price_adjustment": ds_def.price_adjustment.value if ds_def.price_adjustment else None,
-        "currency": _currency_for(result.provider_symbol, ds_def.currency),
+        "currency": currency,
+        "primary_exchange": primary_exchange,
         "exchange_timezone": ds_def.date_semantics.timezone,
         "bars": bars,
         "coverage": {

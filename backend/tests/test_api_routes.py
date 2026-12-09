@@ -99,14 +99,17 @@ def temp_lake(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def client(monkeypatch: pytest.MonkeyPatch, temp_lake: Path) -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch, temp_lake: Path, tmp_path: Path) -> TestClient:
     """FastAPI TestClient with the temp lake rooted in environment.
 
-    Monkey-patches ``settings.market_data_lake_path`` to point at the temp lake.
+    Monkey-patches ``settings.market_data_lake_path`` and
+    ``settings.sqlite_db_path`` so the lifespan can create a
+    temporary SQLite database during startup.
     """
     from market_visualizer.settings import settings
 
     monkeypatch.setattr(settings, "market_data_lake_path", str(temp_lake))
+    monkeypatch.setattr(settings, "sqlite_db_path", str(tmp_path / "test.db"))
     # Clear discovery cache so the temp lake is scanned fresh
     from market_visualizer.catalog.discovery import _cache
 
