@@ -4,7 +4,7 @@
 # ----------------------------------------------------------------
 # Runs ONE eligible ticket from tickets/backlog.md per fresh agent session,
 # retrying up to MAX_RERUNS times per ticket, and stopping at milestone
-# checkpoints (default: after MV-010) or on any blocker.
+# checkpoints (default: after MV-019) or on any blocker.
 #
 # Designed for local models with a 128k context window:
 #   - Injects ONLY the target ticket block (not the whole backlog)
@@ -13,7 +13,7 @@
 #   - Enforces dependency order, no-commit safety, and per-session timeout
 #
 # Usage:
-#   ./scripts/ralph.sh                          # pi agent, run eligible tickets up to MV-010
+#   ./scripts/ralph.sh                          # pi agent, run eligible tickets up to MV-019
 #   TICKET=MV-002 ./scripts/ralph.sh            # run one specific ticket (with retries)
 #   STOP_AFTER=MV-004 ./scripts/ralph.sh        # stop after Milestone 1
 #   DRY_RUN=1 ./scripts/ralph.sh                # print selected ticket & prompt, do not run agent
@@ -34,8 +34,8 @@ BACKLOG="tickets/backlog.md"
 AGENT="${AGENT:-pi}"
 AGENT_EXTRA_ARGS="${AGENT_EXTRA_ARGS:-}"
 TICKET="${TICKET:-}"                    # optional: run only this ticket (e.g., MV-002)
-STOP_AFTER="${STOP_AFTER:-MV-010}"      # stop after this ticket is DONE ("" = no cap)
-MAX_ROUNDS="${MAX_ROUNDS:-20}"          # hard cap on total agent sessions
+STOP_AFTER="${STOP_AFTER-MV-019}"       # stop after this ticket is DONE ("" = no cap)
+MAX_ROUNDS="${MAX_ROUNDS:-30}"          # hard cap on total agent sessions
 MAX_RERUNS="${MAX_RERUNS:-3}"           # max attempts per ticket
 SESSION_TIMEOUT="${SESSION_TIMEOUT:-1800}" # 30 min per session (0 disables)
 STOP_ON_FAILURE="${STOP_ON_FAILURE:-1}" # 1 = halt loop on failed/blocked ticket; 0 = skip
