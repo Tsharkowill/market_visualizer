@@ -9,6 +9,7 @@ results in memory so HTTP requests do not re-scan the lake on every call.
 Read-only: this module never writes to or modifies the lake directory.
 """
 
+from datetime import datetime
 from pathlib import Path
 
 import pyarrow.parquet as pq
@@ -30,9 +31,11 @@ from market_visualizer.settings import settings
 
 REQUIRED_OHLCV_COLUMNS: set[str] = {"Open", "High", "Low", "Close", "Volume", "Date"}
 
-# Parquet file name pattern: ohlcv_{TICKER}_{YYYY-MM-DD}.parquet
+# Legacy file name pattern: ohlcv_{TICKER}_{YYYY-MM-DD}.parquet
+# Current layout: {TICKER}/ohlcv.parquet
 _SNAPSHOT_PREFIX = "ohlcv_"
 _SNAPSHOT_SUFFIX = ".parquet"
+_FLAT_FILE_NAME = "ohlcv.parquet"
 
 
 # ---------------------------------------------------------------------------
@@ -79,12 +82,50 @@ def _build_snapshot_path(ticker_dir: Path, date_dir_name: str, ticker_symbol: st
     return None
 
 
+def _inspect_flat_file(parquet_path: Path) -> SnapshotInfo:
+    """Build SnapshotInfo for ``{TICKER}/ohlcv.parquet``.
+
+    The file carries no ingestion-date folder, so ``snapshot_date`` is the
+    file's modification date (a proxy for when it was last written).
+    """
+    snapshot_date = datetime.fromtimestamp(parquet_path.stat().st_mtime).date().isoformat()
+    try:
+        num_rows, columns = _inspect_parquet_footer(parquet_path)
+    except Exception:
+        return SnapshotInfo(
+            snapshot_date=snapshot_date,
+            parquet_path=str(parquet_path),
+            status=SnapshotStatus.INVALID_SCHEMA,
+            row_count=0,
+            columns=[],
+        )
+    if _is_valid_ohlcv_snapshot(num_rows, columns):
+        status = SnapshotStatus.VALID
+    elif num_rows == 0:
+        status = SnapshotStatus.EMPTY_PLACEHOLDER
+    else:
+        status = SnapshotStatus.INVALID_SCHEMA
+    return SnapshotInfo(
+        snapshot_date=snapshot_date,
+        parquet_path=str(parquet_path),
+        status=status,
+        row_count=num_rows,
+        columns=columns,
+    )
+
+
 def _scan_ticker_snapshots(ticker_dir: Path, ticker_symbol: str) -> list[SnapshotInfo]:
     """Scan all snapshot directories for one ticker, newest-first.
 
     Returns a list of SnapshotInfo (newest first) — the caller picks the
     first valid one as ``latest_valid_snapshot``.
     """
+    # Current lake layout: a single full-history file per ticker.
+    flat_path = ticker_dir / _FLAT_FILE_NAME
+    if flat_path.is_file():
+        return [_inspect_flat_file(flat_path)]
+
+    # Legacy layout (MV-001): ohlcv/{YYYY-MM-DD}/ohlcv_{TICKER}_{YYYY-MM-DD}.parquet
     ohlcv_base = ticker_dir / "ohlcv"
     if not ohlcv_base.is_dir():
         return []

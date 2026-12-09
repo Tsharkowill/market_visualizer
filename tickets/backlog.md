@@ -235,7 +235,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Tests:** `vitest` + `@testing-library/react` tests covering representative data render, empty/loading/error states, hover tooltip interaction, and `tsc --noEmit` + `eslint`.
 
 ### MV-010 — Connect the chart to live backend OHLCV data
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-008, MV-009
 
 **Goal:** Complete the first end-to-end vertical slice from Parquet → DuckDB → FastAPI → React + D3.

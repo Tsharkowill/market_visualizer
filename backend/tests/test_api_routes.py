@@ -90,9 +90,7 @@ def temp_lake(tmp_path: Path) -> Path:
             "Volume": pa.array([500_000 + i * 50_000 for i in range(4)], type=pa.int64()),
             "Dividends": pa.array([0.0] * 4, type=pa.float64()),
             "Stock Splits": pa.array([0.0] * 4, type=pa.float64()),
-            "Date": pa.array(
-                [_ny_ts(d) for d in to_trading_dates], type=pa.timestamp("us", "UTC")
-            ),
+            "Date": pa.array([_ny_ts(d) for d in to_trading_dates], type=pa.timestamp("us", "UTC")),
         }
     )
     pq.write_table(to_table, to_date_dir / "ohlcv_AAUC.TO_2025-01-15.parquet")

@@ -34,10 +34,8 @@ Before writing code for any ticket, read only what applies in this order:
 
 Apply these rules for `MV-005`–`MV-010` and any `yfinance` equity work:
 - **First dataset ID:** `yfinance-eq-ohlcv` (`frequency: "1d"`, `price_adjustment: "split_and_dividend_adjusted"`).
-- **Physical layout:** `yfinance/{TICKER}/ohlcv/{YYYY-MM-DD}/ohlcv_{TICKER}_{YYYY-MM-DD}.parquet`.
-- **Snapshots, not partitions:** The `{YYYY-MM-DD}` folder is the ingestion date, and each valid file is a **full historical snapshot**. **Never** glob `**/*.parquet` across dates (it duplicates rows and mixes adjustment bases).
-- **Empty placeholder files exist:** Scan `{YYYY-MM-DD}` directories **newest-first** using Parquet footer metadata only (`num_rows > 0` + required columns: `Open`, `High`, `Low`, `Close`, `Volume`, `Date`). Select the latest valid snapshot; log skipped placeholders/empty tickers in diagnostics.
-- **Exchange-local trading date:** Raw `Date` is `TIMESTAMPTZ` at `00:00 America/New_York` (which displays as previous-day `21:00`/`22:00` in Pacific/Mountain time). Always derive trading dates with `("Date" AT TIME ZONE 'America/New_York')::DATE` and return ISO `YYYY-MM-DD` `trading_date`. Never cast `"Date"::DATE` directly.
+- **Physical layout (current):** `yfinance/{TICKER}/ohlcv.parquet` — one full-history file per ticker. Legacy `yfinance/{TICKER}/ohlcv/{YYYY-MM-DD}/ohlcv_{TICKER}_{YYYY-MM-DD}.parquet` snapshots are still supported (scan newest-first via Parquet footer metadata; skip `num_rows == 0` placeholders; never glob across dates). Reported `snapshot_date` is the file mtime for the flat layout.
+- **Trading date:** In the current layout `Date` is a plain `DATE` (use as-is). For legacy tz-aware `TIMESTAMPTZ` (`00:00 America/New_York`) always use `("Date" AT TIME ZONE 'America/New_York')::DATE`. The query layer picks the expression from the file schema. Return ISO `YYYY-MM-DD` `trading_date`.
 - **Distinct exchange suffixes:** Preserve directory names verbatim as `provider_symbol`. Treat `TICKER` and `TICKER.TO` as **separate** assets (different exchanges/currencies). Before `MV-012`, use deterministic namespaced IDs (`yfinance:{TICKER}`, e.g. `yfinance:AAPL`, `yfinance:AAUC.TO`).
 - **Out of initial slice:** Exclude `coingecko/` (hourly price/mcap/vol, not OHLCV) and `macro/` (placeholder test fixtures) from the first vertical slice.
 

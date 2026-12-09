@@ -18,6 +18,15 @@ from market_visualizer.data_access.ohlcv import (
 from market_visualizer.settings import settings
 
 
+def _currency_for(provider_symbol: str, dataset_currency: str | None) -> str | None:
+    """Currency only when unambiguous: ``.TO`` is CAD, suffix-less is the dataset default."""
+    if provider_symbol.endswith(".TO"):
+        return "CAD"
+    if "." in provider_symbol:
+        return None
+    return dataset_currency
+
+
 def get_ohlcv(
     asset_id: str,
     dataset_id: str = "yfinance-eq-ohlcv",
@@ -92,7 +101,7 @@ def get_ohlcv(
         "dataset_id": dataset_id,
         "frequency": ds_def.frequency.value,
         "price_adjustment": ds_def.price_adjustment.value if ds_def.price_adjustment else None,
-        "currency": ds_def.currency,
+        "currency": _currency_for(result.provider_symbol, ds_def.currency),
         "exchange_timezone": ds_def.date_semantics.timezone,
         "bars": bars,
         "coverage": {

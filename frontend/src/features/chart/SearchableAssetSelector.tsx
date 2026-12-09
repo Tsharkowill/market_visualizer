@@ -5,6 +5,7 @@ interface SearchableAssetSelectorProps {
   assets: AssetInfo[]
   selected: AssetInfo | null
   onSelect: (asset: AssetInfo) => void
+  onQueryChange?: (query: string) => void
   disabled?: boolean
 }
 
@@ -12,6 +13,7 @@ export function SearchableAssetSelector({
   assets,
   selected,
   onSelect,
+  onQueryChange,
   disabled = false,
 }: SearchableAssetSelectorProps) {
   const [query, setQuery] = useState('')
@@ -37,7 +39,10 @@ export function SearchableAssetSelector({
         type="text"
         placeholder="Search assets (e.g. AAPL, MSFT, .TO)..."
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setQuery(e.target.value)
+          onQueryChange?.(e.target.value)
+        }}
         disabled={disabled}
         style={{
           padding: '8px 12px',

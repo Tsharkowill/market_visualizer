@@ -295,11 +295,11 @@ describe('ChartView', () => {
   })
 
   it('renders the search prompt when no asset is selected', async () => {
-    fetchAssets.mockResolvedValue({
+    vi.mocked(fetchAssets).mockResolvedValue({
       assets: MOCK_ASSETS,
       pagination: { total: 3, limit: 1000, offset: 0, has_more: false },
     })
-    fetchDatasetDetail.mockResolvedValue(MOCK_DATASET_DETAIL)
+    vi.mocked(fetchDatasetDetail).mockResolvedValue(MOCK_DATASET_DETAIL)
 
     render(<ChartView />)
 
@@ -309,12 +309,12 @@ describe('ChartView', () => {
   })
 
   it('selects an asset and fetches OHLCV data', async () => {
-    fetchAssets.mockResolvedValue({
+    vi.mocked(fetchAssets).mockResolvedValue({
       assets: MOCK_ASSETS,
       pagination: { total: 3, limit: 1000, offset: 0, has_more: false },
     })
-    fetchDatasetDetail.mockResolvedValue(MOCK_DATASET_DETAIL)
-    fetchOhlcv.mockResolvedValue(makeOhlcvResponse('yfinance:AAPL'))
+    vi.mocked(fetchDatasetDetail).mockResolvedValue(MOCK_DATASET_DETAIL)
+    vi.mocked(fetchOhlcv).mockResolvedValue(makeOhlcvResponse('yfinance:AAPL'))
 
     render(<ChartView />)
 
@@ -335,12 +335,12 @@ describe('ChartView', () => {
   })
 
   it('shows "No data available" for empty OHLCV range', async () => {
-    fetchAssets.mockResolvedValue({
+    vi.mocked(fetchAssets).mockResolvedValue({
       assets: MOCK_ASSETS,
       pagination: { total: 3, limit: 1000, offset: 0, has_more: false },
     })
-    fetchDatasetDetail.mockResolvedValue(MOCK_DATASET_DETAIL)
-    fetchOhlcv.mockResolvedValue({
+    vi.mocked(fetchDatasetDetail).mockResolvedValue(MOCK_DATASET_DETAIL)
+    vi.mocked(fetchOhlcv).mockResolvedValue({
       asset_id: 'yfinance:AAPL',
       provider_symbol: 'AAPL',
       dataset_id: 'yfinance-eq-ohlcv',
@@ -375,12 +375,12 @@ describe('ChartView', () => {
   })
 
   it('shows error when OHLCV API rejects', async () => {
-    fetchAssets.mockResolvedValue({
+    vi.mocked(fetchAssets).mockResolvedValue({
       assets: MOCK_ASSETS,
       pagination: { total: 3, limit: 1000, offset: 0, has_more: false },
     })
-    fetchDatasetDetail.mockResolvedValue(MOCK_DATASET_DETAIL)
-    fetchOhlcv.mockRejectedValue(new Error('[ASSET_NOT_FOUND] Asset not found'))
+    vi.mocked(fetchDatasetDetail).mockResolvedValue(MOCK_DATASET_DETAIL)
+    vi.mocked(fetchOhlcv).mockRejectedValue(new Error('[ASSET_NOT_FOUND] Asset not found'))
 
     render(<ChartView />)
 
@@ -400,12 +400,12 @@ describe('ChartView', () => {
 
   it('supports date preset selection triggering a new fetch', async () => {
     let callCount = 0
-    fetchAssets.mockResolvedValue({
+    vi.mocked(fetchAssets).mockResolvedValue({
       assets: MOCK_ASSETS,
       pagination: { total: 3, limit: 1000, offset: 0, has_more: false },
     })
-    fetchDatasetDetail.mockResolvedValue(MOCK_DATASET_DETAIL)
-    fetchOhlcv.mockImplementation(async () => {
+    vi.mocked(fetchDatasetDetail).mockResolvedValue(MOCK_DATASET_DETAIL)
+    vi.mocked(fetchOhlcv).mockImplementation(async () => {
       callCount++
       return makeOhlcvResponse('yfinance:AAPL')
     })
@@ -441,12 +441,12 @@ describe('ChartView', () => {
   })
 
   it('renders a .TO asset and shows CAD currency in context header', async () => {
-    fetchAssets.mockResolvedValue({
+    vi.mocked(fetchAssets).mockResolvedValue({
       assets: MOCK_ASSETS,
       pagination: { total: 3, limit: 1000, offset: 0, has_more: false },
     })
-    fetchDatasetDetail.mockResolvedValue(MOCK_DATASET_DETAIL)
-    fetchOhlcv.mockImplementation(async (assetId: string) => {
+    vi.mocked(fetchDatasetDetail).mockResolvedValue(MOCK_DATASET_DETAIL)
+    vi.mocked(fetchOhlcv).mockImplementation(async (assetId: string) => {
       return makeOhlcvResponse(assetId)
     })
 

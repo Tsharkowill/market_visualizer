@@ -27,9 +27,9 @@ YFINANCE_EQ_OHLCV: DatasetDefinition = DatasetDefinition(
     description=(
         "Daily open/high/low/close/volume data for equity symbols from "
         "Yahoo Finance. Prices are split- and dividend-adjusted. The Date "
-        "column stores ``00:00:00`` in the exchange-local timezone "
-        "(typically ``America/New_York``) as a ``TIMESTAMPTZ``, requiring "
-        "timezone-aware conversion for trading-date calculations."
+        "column is the exchange-local trading date (a plain ``DATE`` in the "
+        "current lake; older snapshots stored a tz-aware ``TIMESTAMPTZ`` at "
+        "``00:00`` exchange-local time and are converted accordingly)."
     ),
     dataset_type=DatasetType.OHLCV,
     frequency=Frequency.DAILY,

@@ -20,6 +20,7 @@ The first chart proves the architecture end to end. It is not the complete visua
 
 ## Documents
 
+- `USAGE.md` — how to run (Docker or local) and use the app.
 - `AGENTS.md` — coding-agent operating rules, stack defaults, and handoff format.
 - `docs/PRD.md` — product requirements and scope authority.
 - `docs/ARCHITECTURE.md` — system architecture, runtime boundaries, and data flow.

@@ -1,7 +1,5 @@
 """Structured error handling foundation — never exposes internals."""
 
-from dataclasses import dataclass
-
 from fastapi import HTTPException, status
 from pydantic import BaseModel
 

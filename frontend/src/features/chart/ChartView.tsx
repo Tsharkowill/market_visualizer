@@ -14,6 +14,7 @@ import { AssetContextHeader } from './AssetContextHeader'
 import type { DatePreset, ChartData, ChartDatasetInfo } from './types'
 
 const DEFAULT_DATASET_ID = 'yfinance-eq-ohlcv'
+const ASSET_PAGE_SIZE = 200
 
 /** Compute sensible default date range (1 year back from today) */
 function getDefaultRange(): { startDate: string; endDate: string } {
@@ -39,8 +40,8 @@ function applyPreset(preset: DatePreset): { startDate: string; endDate: string }
   const start = new Date(today)
   if (preset === '1y') start.setFullYear(start.getFullYear() - 1)
   else if (preset === '5y') start.setFullYear(start.getFullYear() - 5)
-  // 'max' — use a very early date
-  else start.setFullYear(start.getFullYear() - 20)
+  // 'max' — earliest plausible date; the backend clamps to available data
+  else start.setFullYear(1900, 0, 1)
   return { startDate: formatDate(start), endDate: end }
 }
 
@@ -54,21 +55,15 @@ export function ChartView() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loadingAssets, setLoadingAssets] = useState(false)
+  const [assetQuery, setAssetQuery] = useState('')
   const [assetsError, setAssetsError] = useState<string | null>(null)
 
-  // Load asset list and dataset info on mount
+  // Load dataset info on mount
   useEffect(() => {
     let cancelled = false
-    ;(async () => {
-      setLoadingAssets(true)
-      setAssetsError(null)
-      try {
-        const [assetsResp, detailResp] = await Promise.all([
-          fetchAssets({ dataset_id: DEFAULT_DATASET_ID, limit: 1000 }),
-          fetchDatasetDetail(DEFAULT_DATASET_ID),
-        ])
+    fetchDatasetDetail(DEFAULT_DATASET_ID)
+      .then((detailResp) => {
         if (cancelled) return
-        setAssets(assetsResp.assets)
         setDatasetInfo({
           dataset_id: detailResp.dataset_id,
           name: detailResp.name,
@@ -82,15 +77,45 @@ export function ChartView() {
           coverage_start: detailResp.coverage_start,
           coverage_end: detailResp.coverage_end,
         })
-      } catch (err) {
+      })
+      .catch((err) => {
         if (cancelled) return
-        setAssetsError(err instanceof Error ? err.message : 'Failed to load assets')
-      } finally {
-        if (!cancelled) setLoadingAssets(false)
-      }
-    })()
-    return () => { cancelled = true }
+        setAssetsError(err instanceof Error ? err.message : 'Failed to load dataset')
+      })
+    return () => {
+      cancelled = true
+    }
   }, [])
+
+  // Load (server-side searched, debounced) asset list
+  useEffect(() => {
+    let cancelled = false
+    const timer = setTimeout(
+      async () => {
+        setLoadingAssets(true)
+        try {
+          const resp = await fetchAssets({
+            dataset_id: DEFAULT_DATASET_ID,
+            q: assetQuery.trim() || undefined,
+            limit: ASSET_PAGE_SIZE,
+          })
+          if (cancelled) return
+          setAssets(resp.assets)
+          setAssetsError(null)
+        } catch (err) {
+          if (cancelled) return
+          setAssetsError(err instanceof Error ? err.message : 'Failed to load assets')
+        } finally {
+          if (!cancelled) setLoadingAssets(false)
+        }
+      },
+      assetQuery ? 250 : 0,
+    )
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [assetQuery])
 
   // Fetch OHLCV when asset or date range changes
   const fetchOhlcvData = useCallback(async (asset: AssetInfo, start: string, end: string) => {
@@ -190,7 +215,8 @@ export function ChartView() {
           assets={assets}
           selected={selectedAsset}
           onSelect={handleAssetSelect}
-          disabled={loadingAssets || !!assetsError}
+          onQueryChange={setAssetQuery}
+          disabled={!!assetsError}
         />
         <DateRangeControls
           startDate={dateRange.startDate}
@@ -198,7 +224,7 @@ export function ChartView() {
           onStartDateChange={(d) => handleDateChange(d, dateRange.endDate)}
           onEndDateChange={(d) => handleDateChange(dateRange.startDate, d)}
           onPresetSelect={handlePresetSelect}
-          disabled={loadingAssets || !!assetsError || !selectedAsset}
+          disabled={!!assetsError || !selectedAsset}
         />
       </div>
 

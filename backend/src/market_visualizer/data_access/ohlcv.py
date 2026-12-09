@@ -17,6 +17,8 @@ from datetime import date
 from pathlib import Path
 
 import duckdb
+import pyarrow as pa
+import pyarrow.parquet as pq
 
 from market_visualizer.catalog.discovery import get_discovery_result, refresh_discovery
 from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
@@ -105,7 +107,7 @@ def _resolve_snapshot_path(
 
 _OHLCV_QUERY_TEMPLATE = """\
 SELECT
-  ("Date" AT TIME ZONE 'America/New_York')::DATE AS trading_date,
+  {date_expr} AS trading_date,
   "Open" AS open,
   "High" AS high,
   "Low" AS low,
@@ -120,8 +122,24 @@ LIMIT $max_rows
 """
 
 _OHLCV_WITH_DATE_FILTER = """\
-WHERE ("Date" AT TIME ZONE 'America/New_York')::DATE BETWEEN $start_date AND $end_date
+WHERE {date_expr} BETWEEN $start_date AND $end_date
 """
+
+
+_TZ_AWARE_DATE_EXPR = "(\"Date\" AT TIME ZONE 'America/New_York')::DATE"
+_PLAIN_DATE_EXPR = '"Date"::DATE'
+
+
+def _trading_date_expr(parquet_path: str) -> str:
+    """Pick the trading-date SQL expression from the file's ``Date`` type.
+
+    - tz-aware timestamps (legacy lake): convert to exchange-local date.
+    - plain ``DATE`` / naive timestamps (current lake): already the trading date.
+    """
+    date_type = pq.read_schema(parquet_path).field("Date").type
+    if pa.types.is_timestamp(date_type) and date_type.tz is not None:
+        return _TZ_AWARE_DATE_EXPR
+    return _PLAIN_DATE_EXPR
 
 
 def _validate_iso_date(date_str: str) -> date:
@@ -190,7 +208,15 @@ def resolve_and_query_ohlcv(
 
     # --- Determine if we have a date filter ---
     has_date_filter = start_date is not None and end_date is not None
-    where_clause = _OHLCV_WITH_DATE_FILTER if has_date_filter else ""
+    try:
+        date_expr = _trading_date_expr(parquet_path)
+    except (OSError, pa.ArrowException, KeyError) as exc:
+        raise DataAccessError(
+            code="PARQUET_READ_ERROR",
+            message=f"Could not read Parquet schema for asset {asset_id}.",
+            details={"asset_id": asset_id},
+        ) from exc
+    where_clause = _OHLCV_WITH_DATE_FILTER.format(date_expr=date_expr) if has_date_filter else ""
 
     # --- Execute query ---
     try:
@@ -200,7 +226,7 @@ def resolve_and_query_ohlcv(
             abs_path = str(__import__("pathlib").Path(parquet_path).resolve())
 
             if has_date_filter:
-                sql = _OHLCV_QUERY_TEMPLATE.format(where_clause=where_clause)
+                sql = _OHLCV_QUERY_TEMPLATE.format(date_expr=date_expr, where_clause=where_clause)
                 rows = conn.execute(
                     sql,
                     parameters={
@@ -211,7 +237,7 @@ def resolve_and_query_ohlcv(
                     },
                 ).fetchall()
             else:
-                sql = _OHLCV_QUERY_TEMPLATE.format(where_clause="")
+                sql = _OHLCV_QUERY_TEMPLATE.format(date_expr=date_expr, where_clause="")
                 rows = conn.execute(
                     sql,
                     parameters={"parquet_path": abs_path, "max_rows": max_row_limit},
@@ -222,7 +248,7 @@ def resolve_and_query_ohlcv(
         raise DataAccessError(
             code="DUCKDB_ERROR",
             message=f"DuckDB query failed for asset {asset_id}: {exc}",
-            details={"asset_id": asset_id, "parquet_path": parquet_path},
+            details={"asset_id": asset_id},
         ) from exc
 
     # --- Convert to typed bars ---

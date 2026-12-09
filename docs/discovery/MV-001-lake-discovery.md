@@ -1,5 +1,8 @@
 # MV-001 — Market Data Lake Discovery Report
 
+> **Layout update (2026-12-08, found during MV-010):** The lake was reorganized after this discovery.
+> All 3,197 `yfinance/{TICKER}/` directories now hold a single `ohlcv.parquet` (no `ohlcv/{YYYY-MM-DD}/` snapshot folders, no empty placeholders), and `Date` is a plain `DATE` (the exchange-local trading date) rather than a tz-aware `TIMESTAMPTZ`. Columns are unchanged. The backend reads this layout; `snapshot_date` is now the file's modification date. The legacy snapshot layout and tz-aware conversion are still handled for older data. Sections below describing snapshot folders and `AT TIME ZONE` reflect the *original* discovery.
+
 **Date:** 2026-12-05
 **Status:** Complete — review corrections & decisions recorded
 

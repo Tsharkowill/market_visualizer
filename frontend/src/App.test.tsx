@@ -51,11 +51,11 @@ const MOCK_DATASET_DETAIL = {
 describe('App', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    fetchAssets.mockResolvedValue({
+    vi.mocked(fetchAssets).mockResolvedValue({
       assets: MOCK_ASSETS,
       pagination: { total: 1, limit: 1000, offset: 0, has_more: false },
     })
-    fetchDatasetDetail.mockResolvedValue(MOCK_DATASET_DETAIL)
+    vi.mocked(fetchDatasetDetail).mockResolvedValue(MOCK_DATASET_DETAIL)
   })
 
   it('renders the chart view', async () => {
