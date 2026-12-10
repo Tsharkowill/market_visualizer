@@ -9,12 +9,8 @@ Covers:
 """
 
 import sqlite3
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
-
-import pyarrow as pa
-import pyarrow.parquet as pq
-import pytest
 
 from market_visualizer.assets.registry import (
     get_all_assets,
@@ -31,7 +27,6 @@ from market_visualizer.catalog.models import (
 )
 from market_visualizer.storage.connection import get_connection
 from market_visualizer.storage.migrations import apply_migrations
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -55,9 +50,7 @@ def _build_discovery_result(
         lake_root="/tmp/fake_lake",
         total_tickers_scanned=len(assets or {}),
         valid_tickers=sum(1 for t in (assets or {}).values() if t.status == TickerStatus.VALID),
-        empty_tickers=sum(
-            1 for t in (assets or {}).values() if t.status != TickerStatus.VALID
-        ),
+        empty_tickers=sum(1 for t in (assets or {}).values() if t.status != TickerStatus.VALID),
         snapshots_discovered=sum(len(t.all_snapshots) for t in (assets or {}).values()),
         empty_placeholders_skipped=0,
         invalid_schemas_skipped=0,
@@ -127,11 +120,9 @@ class TestDistinctCanonicalIds:
 
         # Verify they are also distinct via provider lookup
         aapl_from_provider = lookup_by_provider(conn, "yfinance", "AAPL", "yfinance-eq-ohlcv")
-        aauc_to_from_provider = lookup_by_provider(
-            conn, "yfinance", "AAUC.TO", "yfinance-eq-ohlcv"
-        )
-        assert aapl_from_provider is aapl
-        assert aauc_to_from_provider is aauc_to
+        aauc_to_from_provider = lookup_by_provider(conn, "yfinance", "AAUC.TO", "yfinance-eq-ohlcv")
+        assert aapl_from_provider == aapl
+        assert aauc_to_from_provider == aauc_to
 
     def test_distinct_ids_for_all_suffixes(self, tmp_path: Path) -> None:
         """Multiple suffix variants resolve as distinct assets."""
@@ -180,9 +171,7 @@ class TestIdempotentSync:
         assert len(all_assets) == 2
 
         # Verify mappings are also deduplicated
-        rows = conn.execute(
-            "SELECT COUNT(*) FROM asset_provider_mappings"
-        ).fetchone()
+        rows = conn.execute("SELECT COUNT(*) FROM asset_provider_mappings").fetchone()
         assert rows[0] == 2
 
     def test_sync_preserves_existing_on_partial_update(self, tmp_path: Path) -> None:

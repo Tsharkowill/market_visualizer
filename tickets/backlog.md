@@ -285,7 +285,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Acceptance criteria:** Database created at configured path; migrations run idempotently and repeatably; foreign keys and WAL mode verified; data survives container restart; tests use temporary SQLite databases (`tmp_path`).
 
 ### MV-012 — Implement canonical asset registry
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-011, MV-006, MV-007
 
 **Goal:** Establish stable canonical asset identity in SQLite independent of bare ticker symbols (`docs/DESIGN_M4_M6.md §3`).

@@ -99,12 +99,16 @@ def temp_lake(tmp_path: Path) -> Path:
 
 
 @pytest.fixture()
-def client(monkeypatch: pytest.MonkeyPatch, temp_lake: Path, tmp_path: Path) -> TestClient:
+def client(monkeypatch: pytest.MonkeyPatch, temp_lake: Path, tmp_path: Path):
     """FastAPI TestClient with the temp lake rooted in environment.
 
     Monkey-patches ``settings.market_data_lake_path`` and
     ``settings.sqlite_db_path`` so the lifespan can create a
     temporary SQLite database during startup.
+
+    Uses the context-manager protocol so Starlette runs the
+    ``lifespan`` hook (which applies DB migrations and syncs the
+    asset registry) before any request is dispatched.
     """
     from market_visualizer.settings import settings
 
@@ -114,7 +118,8 @@ def client(monkeypatch: pytest.MonkeyPatch, temp_lake: Path, tmp_path: Path) -> 
     from market_visualizer.catalog.discovery import _cache
 
     _cache.clear()
-    return TestClient(app)
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 # ---------------------------------------------------------------------------

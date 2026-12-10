@@ -6,7 +6,6 @@ No FastAPI or HTTP objects — importable from any Python client.
 """
 
 from datetime import date
-from pathlib import Path
 
 from market_visualizer.assets.registry import lookup_asset
 from market_visualizer.catalog.registry import get_dataset_definition
@@ -128,6 +127,34 @@ def get_ohlcv(
             "truncated": len(result.bars) >= result.max_row_limit if result.max_row_limit else None,
         },
     }
+
+
+_CURRENCY_SUFFIX_MAP: dict[str, str] = {
+    ".TO": "CAD",
+    ".V": "CAD",
+    ".L": "GBP",
+    ".F": "EUR",
+    ".DE": "EUR",
+    ".AX": "AUD",
+    ".JP": "JPY",
+    ".N": "USD",
+}
+
+
+def _currency_for(provider_symbol: str, default: str | None) -> str | None:
+    """Derive currency from a provider symbol suffix or fall back to the dataset default.
+
+    Args:
+        provider_symbol: Verbatim symbol (e.g. ``AAUC.TO``, ``AAPL``).
+        default: Dataset-level default currency.
+
+    Returns:
+        Currency code or ``None``.
+    """
+    for suffix, currency in sorted(_CURRENCY_SUFFIX_MAP.items(), key=len, reverse=True):
+        if provider_symbol.endswith(suffix):
+            return currency
+    return default
 
 
 def _validate_date_range(start_date: str, end_date: str) -> tuple[date, date]:

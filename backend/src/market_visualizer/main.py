@@ -2,6 +2,7 @@
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
@@ -9,10 +10,12 @@ from pydantic import BaseModel
 
 from market_visualizer import __version__
 from market_visualizer.api.routes.assets_routes import router as assets_router
+from market_visualizer.api.routes.classification_tag_collection_routes import (
+    router as classification_router,
+)
 from market_visualizer.api.routes.datasets_routes import router as datasets_router
 from market_visualizer.assets.registry import sync_from_discovery
 from market_visualizer.catalog.discovery import refresh_discovery
-from market_visualizer.catalog.registry import YFINANCE_EQ_OHLCV
 from market_visualizer.exceptions import ErrorDetails
 from market_visualizer.settings import settings
 from market_visualizer.storage.connection import get_connection
@@ -62,6 +65,7 @@ app = FastAPI(
 # Register domain routers (after health endpoint so it appears first in docs)
 app.include_router(datasets_router)
 app.include_router(assets_router)
+app.include_router(classification_router)
 
 
 @app.get("/api/v1/health", response_model=HealthResponse)

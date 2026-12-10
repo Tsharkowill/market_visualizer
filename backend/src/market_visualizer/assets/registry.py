@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from market_visualizer.assets.models import AssetInfo, AssetProviderMapping
@@ -43,8 +42,18 @@ _PROVIDER_SUFFIX_RULES: dict[str, dict[str, str]] = {
 }
 
 
-def _classify_provider_symbol(provider_symbol: str, default_currency: str | None) -> dict:
+def _classify_provider_symbol(
+    provider_symbol: str,
+    default_currency: str | None = None,
+    provenance: str = "inferred_unsuffixed_yfinance",
+) -> dict:
     """Derive exchange/country/currency from the provider symbol suffix.
+
+    Known suffixes (e.g. ``.TO``, ``.L``, ``.AX``) map to concrete
+    exchange/country/currency values.  Unsuffixed symbols receive the
+    *dataset* default currency (typically ``USD`` for ``yfinance``) but
+    deliberately do **not** fabricate an exchange — ``primary_exchange``
+    is left ``None``.
 
     Returns a dict with keys ``primary_exchange``, ``currency``, ``country``
     (values may be ``None`` when the suffix is unambiguous or the info is
@@ -62,11 +71,12 @@ def _classify_provider_symbol(provider_symbol: str, default_currency: str | None
                 result["currency"] = default_currency
             return result
 
-    # Unsuffixed symbols → USD / US as yfinance default, but only with provenance flag
-    # We do NOT set exchange/country for unsuffixed symbols to avoid fabricating data.
+    # Unsuffixed symbols → dataset default currency, country 'US'.
+    # We do NOT set primary_exchange to avoid fabricating an exchange.
     if default_currency:
         result["currency"] = default_currency
-    # Do NOT set primary_exchange or country for unsuffixed — leave NULL
+        result["country"] = "US"
+    # Do NOT set primary_exchange for unsuffixed — leave NULL
     return result
 
 
@@ -87,7 +97,11 @@ def _upsert_asset(
     """Insert or update an asset record, preserving existing data on re-sync."""
     conn.execute(
         """
-        INSERT INTO assets (id, display_name, asset_type, primary_exchange, currency, country, created_at, updated_at)
+        INSERT INTO assets (
+            id, display_name, asset_type,
+            primary_exchange, currency, country,
+            created_at, updated_at
+        )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             display_name = excluded.display_name,
@@ -148,7 +162,9 @@ def lookup_asset(conn: sqlite3.Connection, asset_id: str) -> AssetInfo | None:
     """
     row = conn.execute(
         """
-        SELECT id, display_name, asset_type, primary_exchange, currency, country, created_at, updated_at
+        SELECT id, display_name, asset_type,
+               primary_exchange, currency, country,
+               created_at, updated_at
         FROM assets WHERE id = ?
         """,
         (asset_id,),
@@ -205,7 +221,9 @@ def get_all_assets(conn: sqlite3.Connection) -> list[AssetInfo]:
     """Return all canonical assets."""
     rows = conn.execute(
         """
-        SELECT id, display_name, asset_type, primary_exchange, currency, country, created_at, updated_at
+        SELECT id, display_name, asset_type,
+               primary_exchange, currency, country,
+               created_at, updated_at
         FROM assets ORDER BY id
         """
     ).fetchall()
@@ -224,9 +242,31 @@ def get_all_assets(conn: sqlite3.Connection) -> list[AssetInfo]:
     ]
 
 
+def resolve_provider_symbol(
+    conn: sqlite3.Connection,
+    provider: str,
+    provider_symbol: str,
+    dataset_id: str,
+) -> str | None:
+    """Resolve a ``(provider, provider_symbol, dataset_id)`` triple to a canonical ``asset_id``.
+
+    Returns the canonical ``asset_id`` string (e.g. ``yfinance:AAPL``) or
+    ``None`` if no mapping exists.
+    """
+    row = conn.execute(
+        """
+        SELECT asset_id FROM asset_provider_mappings
+        WHERE provider = ? AND provider_symbol = ? AND dataset_id = ?
+        """,
+        (provider, provider_symbol, dataset_id),
+    ).fetchone()
+    return row[0] if row is not None else None
+
+
 def sync_from_discovery(
     conn: sqlite3.Connection,
-    discovery_result: "DatasetDiscoveryResult",
+    discovery_result: DatasetDiscoveryResult,
+    default_currency: str | None = None,
 ) -> int:
     """Idempotently upsert discovered assets into SQLite.
 
@@ -238,6 +278,8 @@ def sync_from_discovery(
     Args:
         conn: Active SQLite connection (with FK + WAL enabled).
         discovery_result: Discovery result from catalog discovery.
+        default_currency: Fallback currency for unsuffixed symbols
+            (e.g. ``"USD"`` for ``yfinance-eq-ohlcv``).
 
     Returns:
         Number of new assets inserted.
@@ -245,7 +287,6 @@ def sync_from_discovery(
     from market_visualizer.catalog.models import TickerStatus
 
     dataset_id = discovery_result.dataset_id
-    default_currency = None  # Will be populated from registry when called
 
     new_count = 0
     now = _now_iso()
@@ -255,9 +296,7 @@ def sync_from_discovery(
             continue
 
         # Derive classification from the provider symbol
-        classification = _classify_provider_symbol(
-            ticker_info.provider_symbol, default_currency
-        )
+        classification = _classify_provider_symbol(ticker_info.provider_symbol, default_currency)
 
         asset = AssetInfo(
             id=asset_id,
@@ -287,6 +326,34 @@ def sync_from_discovery(
             updated_at=now,
         )
         _upsert_mapping(conn, mapping)
+
+    # Auto-populate provider classifications from suffix rules
+    now = _now_iso()
+    for asset_id, ticker_info in discovery_result.assets.items():
+        if ticker_info.status != TickerStatus.VALID:
+            continue
+        classification = _classify_provider_symbol(ticker_info.provider_symbol, default_currency)
+        for scheme, value in classification.items():
+            provenance = (
+                "symbol_suffix_rule"
+                if ticker_info.provider_symbol.endswith(tuple(_PROVIDER_SUFFIX_RULES.keys()))
+                else "inferred_unsuffixed_yfinance"
+            )
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO provider_classifications
+                    (asset_id, scheme, value, provider, provenance, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    asset_id,
+                    scheme,
+                    value,
+                    "yfinance",
+                    provenance,
+                    now,
+                ),
+            )
 
     conn.commit()
     return new_count
