@@ -301,7 +301,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Acceptance criteria:** `TICKER` and `TICKER.TO` resolve as distinct canonical assets; provider identifiers map to canonical IDs; startup/refresh upsert is idempotent; OHLCV queries resolve via canonical assets; tests cover duplicate symbols across suffixes, idempotent re-sync, and missing mappings.
 
 ### MV-013 — Add classifications, custom tags, and asset collections
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-012
 
 **Goal:** Support asset organization via provenance-tracked provider classifications, many-to-many custom tags, and ordered saved collections (`docs/DESIGN_M4_M6.md §4`).
@@ -320,7 +320,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 ## Milestone 5 — Market discovery and analytics
 
 ### MV-014 — Build initial Market Explorer
-**Status:** TODO  
+**Status:** DONE
 **Dependencies:** MV-012, MV-013, MV-010
 
 **Goal:** Provide a first usable asset discovery interface backed by canonical assets, classifications, tags, and collections (`docs/DESIGN_M4_M6.md §4`).
@@ -333,8 +333,15 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 
 **Acceptance criteria:** Users can search and combine classification/tag/collection filters; API responses are bounded/paginated; users can save selected assets into a collection; frontend mocked API tests + backend filter tests + OpenAPI/TS staleness check pass.
 
+**Progress:**
+- [x] Backend: Extended `GET /api/v1/assets` with bounded pagination, classification/tag/collection filters
+- [x] Backend: Added comprehensive test suite (`test_mv014_asset_filters.py`, 22 tests)
+- [x] Frontend: Generated updated TypeScript types from OpenAPI schema (openapi-typescript + staleness check pass)
+- [x] Frontend: Built Market Explorer view (`frontend/src/features/explorer/`)
+- [x] Frontend: Implemented asset search, filter, and collection management UI
+
 ### MV-015 — Implement initial reusable analytics primitives
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-007
 
 **Goal:** Add six pure-Python backend analytical functions with locked mathematical semantics (`docs/DESIGN_M4_M6.md §5`).

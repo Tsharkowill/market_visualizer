@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import App from './App'
 
@@ -58,9 +58,19 @@ describe('App', () => {
     vi.mocked(fetchDatasetDetail).mockResolvedValue(MOCK_DATASET_DETAIL)
   })
 
-  it('renders the chart view', async () => {
+  it('renders the explorer view by default', async () => {
     render(<App />)
-    expect(screen.getByTestId('chart-view')).toBeInTheDocument()
+    expect(screen.getByTestId('explorer-view')).toBeInTheDocument()
+    expect(screen.getByTestId('explorer-search-input')).toBeInTheDocument()
+  })
+
+  it('renders the chart view when chart tab is clicked', async () => {
+    render(<App />)
+    // Default is explorer, switch to chart
+    fireEvent.click(screen.getByTestId('tab-chart'))
+    await waitFor(() => {
+      expect(screen.getByTestId('chart-view')).toBeInTheDocument()
+    })
     // Wait for async state to settle (fetches complete)
     await waitFor(() => {
       expect(screen.getByTestId('chart-prompt')).toBeInTheDocument()

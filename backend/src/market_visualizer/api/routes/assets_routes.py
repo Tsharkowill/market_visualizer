@@ -12,6 +12,7 @@ from market_visualizer.api.schemas import (
 )
 from market_visualizer.application import asset_service, ohlcv_service
 from market_visualizer.exceptions import ErrorDetails, map_error
+from market_visualizer.settings import settings
 
 router = APIRouter(prefix="/api/v1", tags=["assets"])
 
@@ -54,20 +55,64 @@ async def list_assets_endpoint(
         description="Search query — filters by provider_symbol (case-insensitive substring).",
     ),
     limit: int = Query(
-        100,
+        50,
         ge=1,
-        le=1000,
-        description="Maximum assets to return.",
+        le=200,
+        description="Maximum assets to return (max 200).",
     ),
     offset: int = Query(
         0,
         ge=0,
         description="Number of assets to skip.",
     ),
+    # Provider classification filters
+    exchange: str | None = Query(
+        None,
+        description="Filter by exchange (provider classification primary_exchange).",
+    ),
+    currency: str | None = Query(
+        None,
+        description="Filter by currency (provider classification).",
+    ),
+    country: str | None = Query(
+        None,
+        description="Filter by country (provider classification).",
+    ),
+    sector: str | None = Query(
+        None,
+        description="Filter by sector (provider classification, pass-through).",
+    ),
+    industry: str | None = Query(
+        None,
+        description="Filter by industry (provider classification, pass-through).",
+    ),
+    # Custom tag filter (comma-separated tag slugs, AND logic)
+    tag_slugs: str | None = Query(
+        None,
+        description="Filter by tag slugs (comma-separated, AND logic).",
+    ),
+    # Collection filter
+    collection_id: str | None = Query(
+        None,
+        description="Only include assets in this collection.",
+    ),
 ) -> PaginatedAssets:
-    """Return a paginated, searchable list of discovered assets."""
+    """Return a paginated, searchable, filterable list of discovered assets."""
     try:
-        result = asset_service.list_assets(dataset_id=dataset_id, q=q, limit=limit, offset=offset)
+        result = asset_service.list_assets(
+            dataset_id=dataset_id,
+            q=q,
+            limit=limit,
+            offset=offset,
+            exchange=exchange,
+            currency=currency,
+            country=country,
+            sector=sector,
+            industry=industry,
+            tag_slugs=tag_slugs,
+            collection_id=collection_id,
+            sqlite_db_path=settings.sqlite_db_path,
+        )
     except Exception as exc:
         error = map_error(exc)
         raise HTTPException(status_code=500, detail=_error_response(error))

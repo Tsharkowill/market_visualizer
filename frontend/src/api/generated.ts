@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * List assets for a dataset
-         * @description Return a paginated, searchable list of discovered assets.
+         * @description Return a paginated, searchable, filterable list of discovered assets.
          */
         get: operations["list_assets_endpoint_api_v1_assets_get"];
         put?: never;
@@ -77,6 +77,254 @@ export interface paths {
          */
         get: operations["get_ohlcv_endpoint_api_v1_assets__asset_id__ohlcv_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all provider classifications
+         * @description Return a paginated list of provider classifications.
+         */
+        get: operations["list_classifications_endpoint_api_v1_classifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classifications/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List provider classifications for an asset
+         * @description Return provider classifications for a specific asset.
+         */
+        get: operations["list_asset_classifications_endpoint_api_v1_classifications__asset_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all tags
+         * @description Return a paginated list of all tags.
+         */
+        get: operations["list_tags_endpoint_api_v1_tags_get"];
+        put?: never;
+        /**
+         * Create a new tag
+         * @description Create a new tag with a normalized slug.
+         */
+        post: operations["create_tag_endpoint_api_v1_tags_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a tag by id
+         * @description Look up a tag by its slug/id.
+         */
+        get: operations["get_tag_endpoint_api_v1_tags__tag_id__get"];
+        /**
+         * Update a tag
+         * @description Update a tag's name or description.
+         */
+        put: operations["update_tag_endpoint_api_v1_tags__tag_id__put"];
+        post?: never;
+        /**
+         * Delete a tag
+         * @description Delete a tag and all its asset assignments.
+         */
+        delete: operations["delete_tag_endpoint_api_v1_tags__tag_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}/tags/{tag_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign a tag to an asset
+         * @description Assign an existing tag to an asset (many-to-many).
+         */
+        post: operations["assign_tag_endpoint_api_v1_assets__asset_id__tags__tag_id__post"];
+        /**
+         * Remove a tag from an asset
+         * @description Remove an asset-tag assignment.
+         */
+        delete: operations["remove_tag_endpoint_api_v1_assets__asset_id__tags__tag_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{asset_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tags assigned to an asset
+         * @description Return all tags assigned to an asset.
+         */
+        get: operations["list_asset_tags_endpoint_api_v1_assets__asset_id__tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all collections
+         * @description Return a paginated list of collections.
+         */
+        get: operations["list_collections_endpoint_api_v1_collections_get"];
+        put?: never;
+        /**
+         * Create a new collection
+         * @description Create a new saved collection.
+         */
+        post: operations["create_collection_endpoint_api_v1_collections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a collection with items
+         * @description Look up a collection and its ordered items.
+         */
+        get: operations["get_collection_endpoint_api_v1_collections__collection_id__get"];
+        /**
+         * Update a collection
+         * @description Update a collection's name or description.
+         */
+        put: operations["update_collection_endpoint_api_v1_collections__collection_id__put"];
+        post?: never;
+        /**
+         * Delete a collection
+         * @description Delete a collection and all its items.
+         */
+        delete: operations["delete_collection_endpoint_api_v1_collections__collection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collection_id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an asset to a collection
+         * @description Add an asset to a collection with optional position.
+         */
+        post: operations["add_collection_item_endpoint_api_v1_collections__collection_id__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collection_id}/items/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an asset from a collection
+         * @description Remove an asset from a collection.
+         */
+        delete: operations["remove_collection_item_endpoint_api_v1_collections__collection_id__items__asset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/collections/{collection_id}/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder all items in a collection
+         * @description Reorder collection items by providing the desired sequence of asset IDs.
+         */
+        put: operations["reorder_collection_endpoint_api_v1_collections__collection_id__reorder_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -139,6 +387,119 @@ export interface components {
              * @default 0
              */
             latest_snapshot_row_count: number;
+        };
+        /**
+         * AssetTagAssignment
+         * @description Represents an asset-tag assignment.
+         */
+        AssetTagAssignment: {
+            /** Asset Id */
+            asset_id: string;
+            /** Tag Id */
+            tag_id: string;
+            /** Created At */
+            created_at: string;
+        };
+        /**
+         * AssetTagListResponse
+         * @description Response listing all tags assigned to an asset.
+         */
+        AssetTagListResponse: {
+            /**
+             * Tags
+             * @description Tags assigned to this asset.
+             */
+            tags: components["schemas"]["Tag"][];
+        };
+        /**
+         * ClassificationList
+         * @description Paginated list of provider classifications for an asset.
+         */
+        ClassificationList: {
+            /**
+             * Classifications
+             * @description List of classifications.
+             */
+            classifications: components["schemas"]["ProviderClassification"][];
+            /**
+             * Pagination
+             * @description Pagination metadata.
+             */
+            pagination: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * Collection
+         * @description A saved asset collection / watchlist.
+         */
+        Collection: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * CollectionCreate
+         * @description Request body for creating a collection.
+         */
+        CollectionCreate: {
+            /**
+             * Name
+             * @description Collection name.
+             */
+            name: string;
+            /**
+             * Description
+             * @description Optional description.
+             */
+            description?: string | null;
+        };
+        /**
+         * CollectionItem
+         * @description An asset within a collection, with ordering.
+         */
+        CollectionItem: {
+            /** Asset Id */
+            asset_id: string;
+            /** Position */
+            position: number;
+            /** Added At */
+            added_at: string;
+        };
+        /**
+         * CollectionUpdate
+         * @description Request body for updating a collection.
+         */
+        CollectionUpdate: {
+            /**
+             * Name
+             * @description New name.
+             */
+            name?: string | null;
+            /**
+             * Description
+             * @description New description.
+             */
+            description?: string | null;
+        };
+        /**
+         * CollectionWithItems
+         * @description A collection with its ordered items.
+         */
+        CollectionWithItems: {
+            collection: components["schemas"]["Collection"];
+            /**
+             * Items
+             * @description Ordered collection items.
+             */
+            items: components["schemas"]["CollectionItem"][];
         };
         /**
          * DatasetDetail
@@ -453,6 +814,94 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * ProviderClassification
+         * @description A provenance-tracked provider classification for an asset.
+         *
+         *     Attributes:
+         *         asset_id: Canonical asset ID.
+         *         scheme: Classification category ('exchange'|'country'|'currency'|'sector'|'industry').
+         *         value: Classification value (e.g. 'TSX', 'CAD').
+         *         provider: Source provider (e.g. 'yfinance').
+         *         provenance: How this classification was derived.
+         *         updated_at: ISO 8601 UTC timestamp.
+         */
+        ProviderClassification: {
+            /** Asset Id */
+            asset_id: string;
+            /** Scheme */
+            scheme: string;
+            /** Value */
+            value: string;
+            /** Provider */
+            provider: string;
+            /** Provenance */
+            provenance: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * Tag
+         * @description A user-defined tag.
+         */
+        Tag: {
+            /**
+             * Id
+             * @description Deterministic slug-based ID.
+             */
+            id: string;
+            /**
+             * Name
+             * @description Human-readable tag name.
+             */
+            name: string;
+            /**
+             * Slug
+             * @description Normalized lowercase slug.
+             */
+            slug: string;
+            /**
+             * Description
+             * @description Optional description.
+             */
+            description?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * TagCreate
+         * @description Request body for creating a tag.
+         */
+        TagCreate: {
+            /**
+             * Name
+             * @description Human-readable tag name.
+             */
+            name: string;
+            /**
+             * Description
+             * @description Optional description.
+             */
+            description?: string | null;
+        };
+        /**
+         * TagUpdate
+         * @description Request body for updating a tag's name or description.
+         */
+        TagUpdate: {
+            /**
+             * Name
+             * @description New name.
+             */
+            name?: string | null;
+            /**
+             * Description
+             * @description New description.
+             */
+            description?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -533,10 +982,24 @@ export interface operations {
                 dataset_id?: string;
                 /** @description Search query — filters by provider_symbol (case-insensitive substring). */
                 q?: string | null;
-                /** @description Maximum assets to return. */
+                /** @description Maximum assets to return (max 200). */
                 limit?: number;
                 /** @description Number of assets to skip. */
                 offset?: number;
+                /** @description Filter by exchange (provider classification primary_exchange). */
+                exchange?: string | null;
+                /** @description Filter by currency (provider classification). */
+                currency?: string | null;
+                /** @description Filter by country (provider classification). */
+                country?: string | null;
+                /** @description Filter by sector (provider classification, pass-through). */
+                sector?: string | null;
+                /** @description Filter by industry (provider classification, pass-through). */
+                industry?: string | null;
+                /** @description Filter by tag slugs (comma-separated, AND logic). */
+                tag_slugs?: string | null;
+                /** @description Only include assets in this collection. */
+                collection_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -591,6 +1054,603 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OHLCVResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_classifications_endpoint_api_v1_classifications_get: {
+        parameters: {
+            query?: {
+                /** @description Filter by classification scheme: exchange|country|currency|sector|industry. */
+                scheme?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_asset_classifications_endpoint_api_v1_classifications__asset_id__get: {
+        parameters: {
+            query?: {
+                /** @description Filter by classification scheme. */
+                scheme?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassificationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tags_endpoint_api_v1_tags_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_tag_endpoint_api_v1_tags_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tag_endpoint_api_v1_tags__tag_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_tag_endpoint_api_v1_tags__tag_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TagUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tag"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_tag_endpoint_api_v1_tags__tag_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_tag_endpoint_api_v1_assets__asset_id__tags__tag_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+                tag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetTagAssignment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_tag_endpoint_api_v1_assets__asset_id__tags__tag_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+                tag_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_asset_tags_endpoint_api_v1_assets__asset_id__tags_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetTagListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_collections_endpoint_api_v1_collections_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_collection_endpoint_api_v1_collections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_collection_endpoint_api_v1_collections__collection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionWithItems"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_collection_endpoint_api_v1_collections__collection_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_collection_endpoint_api_v1_collections__collection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_collection_item_endpoint_api_v1_collections__collection_id__items_post: {
+        parameters: {
+            query: {
+                /** @description Canonical asset ID to add. */
+                asset_id: string;
+                /** @description Explicit position (insert at end if omitted). */
+                position?: number | null;
+            };
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_collection_item_endpoint_api_v1_collections__collection_id__items__asset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                collection_id: string;
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reorder_collection_endpoint_api_v1_collections__collection_id__reorder_put: {
+        parameters: {
+            query: {
+                /** @description Ordered list of asset IDs. */
+                asset_ids: string[];
+            };
+            header?: never;
+            path: {
+                collection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
