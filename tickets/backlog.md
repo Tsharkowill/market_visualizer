@@ -419,7 +419,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Acceptance criteria:** Workspaces and `price_time_series` + SMA/EMA overlay configs survive browser/application restart; workspaces store configuration references only; frontend mocked integration tests + `tsc --noEmit` + `eslint` + `vitest` pass.
 
 ### MV-019 — Add data export and documented Python access
-**Status:** TODO  
+**Status:** IN PROGRESS  
 **Dependencies:** MV-007, MV-015, MV-016
 
 **Goal:** Make bounded query and analytical results reusable outside the UI via CSV/Parquet export and documented direct Python access (`docs/DESIGN_M4_M6.md §8`).

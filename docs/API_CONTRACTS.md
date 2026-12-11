@@ -33,6 +33,8 @@ These are design targets, not a requirement to implement every endpoint during f
 | GET | `/api/v1/assets` | Search/list assets |
 | GET | `/api/v1/assets/{asset_id}` | Canonical asset details |
 | GET | `/api/v1/assets/{asset_id}/ohlcv` | Retrieve historical OHLCV |
+| GET | `/api/v1/assets/{asset_id}/ohlcv/export` | Bounded CSV/Parquet OHLCV (+indicators) export (MV-019) |
+| GET | `/api/v1/comparison/export` | Bounded CSV/Parquet comparison export (MV-019) |
 | POST | `/api/v1/jobs` | Start a supported background operation |
 | GET | `/api/v1/jobs/{job_id}` | Retrieve job status |
 | GET | `/api/v1/jobs/{job_id}/events` | SSE status/progress stream |

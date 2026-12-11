@@ -95,6 +95,7 @@ Use these defaults across `MV-002`–`MV-010` (do not swap tools without user ap
 | Frontend typecheck & lint | `cd frontend && npm run typecheck && npm run lint` |
 | Export OpenAPI & generate TS types | `cd backend && uv run python ../scripts/export_openapi.py && cd ../frontend && npm run generate:types` |
 | Check generated TS types are up to date | `cd frontend && npm run check:types` |
+| Python-access example (MV-019) | `cd backend && MARKET_DATA_LAKE_PATH=<lake> APP_DATA_DIR=<dir> uv run python ../scripts/python_access_example.py` |
 | Docker Compose config | `docker compose config` |
 | Docker Compose build & start | `docker compose up --build` |
 | Docker Compose stop | `docker compose down` |

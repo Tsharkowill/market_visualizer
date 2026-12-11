@@ -1430,6 +1430,286 @@
         }
       }
     },
+    "/api/v1/assets/{asset_id}/ohlcv/export": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Export bounded OHLCV (optional indicators) as CSV or Parquet",
+        "description": "Download bounded OHLCV for one asset, with optional indicator columns.",
+        "operationId": "export_ohlcv_endpoint_api_v1_assets__asset_id__ohlcv_export_get",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Asset Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(csv|parquet)$",
+              "description": "'csv' or 'parquet'.",
+              "default": "csv",
+              "title": "Format"
+            },
+            "description": "'csv' or 'parquet'."
+          },
+          {
+            "name": "dataset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Dataset to query.",
+              "default": "yfinance-eq-ohlcv",
+              "title": "Dataset Id"
+            },
+            "description": "Dataset to query."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "name": "max_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Row bound (1..20000).",
+              "title": "Max Rows"
+            },
+            "description": "Row bound (1..20000)."
+          },
+          {
+            "name": "indicators",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Comma-separated, e.g. 'sma:20,ema:50,rsi:14,volatility:20,returns,drawdown'.",
+              "title": "Indicators"
+            },
+            "description": "Comma-separated, e.g. 'sma:20,ema:50,rsi:14,volatility:20,returns,drawdown'."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comparison/export": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Export a bounded cross-asset comparison as CSV or Parquet",
+        "description": "Download a tidy long-format comparison for 2-10 assets.",
+        "operationId": "export_comparison_endpoint_api_v1_comparison_export_get",
+        "parameters": [
+          {
+            "name": "asset_ids",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat for each asset (2..10).",
+              "title": "Asset Ids"
+            },
+            "description": "Repeat for each asset (2..10)."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(csv|parquet)$",
+              "description": "'csv' or 'parquet'.",
+              "default": "csv",
+              "title": "Format"
+            },
+            "description": "'csv' or 'parquet'."
+          },
+          {
+            "name": "dataset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Dataset to query.",
+              "default": "yfinance-eq-ohlcv",
+              "title": "Dataset Id"
+            },
+            "description": "Dataset to query."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "name": "alignment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "'inner' or 'outer_null'.",
+              "default": "inner",
+              "title": "Alignment"
+            },
+            "description": "'inner' or 'outer_null'."
+          },
+          {
+            "name": "normalization",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "'base_100', 'cumulative_return', or 'raw'.",
+              "default": "base_100",
+              "title": "Normalization"
+            },
+            "description": "'base_100', 'cumulative_return', or 'raw'."
+          },
+          {
+            "name": "max_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Per-asset row bound (1..20000).",
+              "title": "Max Rows"
+            },
+            "description": "Per-asset row bound (1..20000)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/analytics/indicators": {
       "post": {
         "tags": [

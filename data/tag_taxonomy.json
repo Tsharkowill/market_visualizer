@@ -1,0 +1,265 @@
+{
+  "version": 1,
+  "tags": [
+    {
+      "slug": "vaccines-immunology",
+      "name": "Vaccines Immunology",
+      "description": "Vaccine developers/manufacturers and infectious-disease or immunology platforms."
+    },
+    {
+      "slug": "biotech-rd",
+      "name": "Biotech RD",
+      "description": "R&D-driven biotech developing novel biologics, gene/cell therapies, oncology, or rare-disease drugs."
+    },
+    {
+      "slug": "glp1-metabolic",
+      "name": "GLP1 Metabolic",
+      "description": "Obesity, diabetes, and metabolic-disease drug developers and direct supply-chain beneficiaries."
+    },
+    {
+      "slug": "pharma-large-cap",
+      "name": "Pharma Large Cap",
+      "description": "Diversified, commercial-scale pharmaceutical companies with established multi-drug portfolios."
+    },
+    {
+      "slug": "healthcare-providers",
+      "name": "Healthcare Providers",
+      "description": "Hospitals, clinics, outpatient/diagnostic care networks, and managed-care or health insurers."
+    },
+    {
+      "slug": "medtech-devices",
+      "name": "Medtech Devices",
+      "description": "Medical devices, implants, surgical robotics, and diagnostic instruments."
+    },
+    {
+      "slug": "life-sciences-tools",
+      "name": "Life Sciences Tools",
+      "description": "Lab equipment, reagents, genomics/sequencing, and contract research or manufacturing (CRO/CDMO)."
+    },
+    {
+      "slug": "oil-gas-upstream",
+      "name": "Oil Gas Upstream",
+      "description": "Exploration and production (E&P) companies directly exposed to crude oil and natural gas prices."
+    },
+    {
+      "slug": "oil-gas-integrated",
+      "name": "Oil Gas Integrated",
+      "description": "Integrated majors spanning upstream production, refining, and petrochemicals."
+    },
+    {
+      "slug": "oil-gas-midstream",
+      "name": "Oil Gas Midstream",
+      "description": "Pipelines, storage, gathering, and LNG terminals with fee or volume-based cash flows."
+    },
+    {
+      "slug": "oil-gas-refining",
+      "name": "Oil Gas Refining",
+      "description": "Downstream refiners and fuel marketers driven by refining crack spreads."
+    },
+    {
+      "slug": "oilfield-services",
+      "name": "Oilfield Services",
+      "description": "Drilling, completion, seismic, and subsea equipment or services."
+    },
+    {
+      "slug": "nuclear-uranium",
+      "name": "Nuclear Uranium",
+      "description": "Uranium miners, enrichment, nuclear utilities, and reactor or SMR supply chain."
+    },
+    {
+      "slug": "renewable-power",
+      "name": "Renewable Power",
+      "description": "Solar, wind, hydro, and utility-scale battery storage developers or independent power producers."
+    },
+    {
+      "slug": "gold-silver-miners",
+      "name": "Gold Silver Miners",
+      "description": "Precious-metal producers and near-production developers."
+    },
+    {
+      "slug": "copper-base-metals",
+      "name": "Copper Base Metals",
+      "description": "Copper, nickel, zinc, and aluminum miners linked to industrial demand and electrification."
+    },
+    {
+      "slug": "lithium-battery-metals",
+      "name": "Lithium Battery Metals",
+      "description": "Lithium, cobalt, graphite, and rare-earth miners or processors."
+    },
+    {
+      "slug": "steel-iron-coal",
+      "name": "Steel Iron Coal",
+      "description": "Ferrous metals, iron ore, and metallurgical or thermal coal producers."
+    },
+    {
+      "slug": "royalty-streaming",
+      "name": "Royalty Streaming",
+      "description": "Precious-metal, energy, or mineral royalty and streaming companies with asset-light commodity exposure."
+    },
+    {
+      "slug": "junior-exploration",
+      "name": "Junior Exploration",
+      "description": "Pre-revenue or early-stage mineral explorers."
+    },
+    {
+      "slug": "banks-lending",
+      "name": "Banks Lending",
+      "description": "Commercial, retail, and regional deposit-taking banks."
+    },
+    {
+      "slug": "insurance-underwriting",
+      "name": "Insurance Underwriting",
+      "description": "Property and casualty, life, and specialty insurers or reinsurers."
+    },
+    {
+      "slug": "asset-wealth-mgmt",
+      "name": "Asset Wealth Mgmt",
+      "description": "Asset managers, private equity/credit, and wealth platforms driven by AUM fees."
+    },
+    {
+      "slug": "exchanges-market-infra",
+      "name": "Exchanges Market Infra",
+      "description": "Financial exchanges, clearinghouses, ratings agencies, and index or market-data providers."
+    },
+    {
+      "slug": "fintech-payments",
+      "name": "Fintech Payments",
+      "description": "Payment networks, processors, digital wallets, and lending or banking fintechs."
+    },
+    {
+      "slug": "semis-design-fabless",
+      "name": "Semis Design Fabless",
+      "description": "Chip designers and IP licensors across compute, analog, RF, and memory."
+    },
+    {
+      "slug": "semis-equipment-foundry",
+      "name": "Semis Equipment Foundry",
+      "description": "Wafer-fab equipment, lithography, foundries, and semiconductor packaging or testing."
+    },
+    {
+      "slug": "ai-infrastructure",
+      "name": "AI Infrastructure",
+      "description": "Data-center compute, high-speed networking, optical interconnects, and power or cooling hardware."
+    },
+    {
+      "slug": "enterprise-saas",
+      "name": "Enterprise SaaS",
+      "description": "B2B subscription software across ERP, CRM, observability, and data platforms."
+    },
+    {
+      "slug": "cybersecurity",
+      "name": "Cybersecurity",
+      "description": "Network, endpoint, cloud, and identity security vendors."
+    },
+    {
+      "slug": "consumer-internet-media",
+      "name": "Consumer Internet Media",
+      "description": "Search, social, streaming, gaming, e-commerce, and digital advertising platforms."
+    },
+    {
+      "slug": "telecom-carriers",
+      "name": "Telecom Carriers",
+      "description": "Wireless, broadband, and fiber network operators."
+    },
+    {
+      "slug": "defense-aerospace",
+      "name": "Defense Aerospace",
+      "description": "Defense primes, space systems, drones, and commercial aerospace OEMs or suppliers."
+    },
+    {
+      "slug": "railroads-freight",
+      "name": "Railroads Freight",
+      "description": "Class I railroads, trucking, parcel, and logistics operators."
+    },
+    {
+      "slug": "industrial-automation",
+      "name": "Industrial Automation",
+      "description": "Robotics, sensors, motion control, and factory or warehouse automation."
+    },
+    {
+      "slug": "grid-electrification",
+      "name": "Grid Electrification",
+      "description": "Transformers, switchgear, electrical distribution, and grid-buildout contractors."
+    },
+    {
+      "slug": "building-materials-epc",
+      "name": "Building Materials EPC",
+      "description": "Aggregates, cement, lumber, and engineering or construction firms."
+    },
+    {
+      "slug": "specialty-chemicals-ag",
+      "name": "Specialty Chemicals Ag",
+      "description": "Industrial gases, specialty chemicals, fertilizers, and crop inputs."
+    },
+    {
+      "slug": "reits-real-estate",
+      "name": "REITs Real Estate",
+      "description": "Equity or mortgage REITs and real-estate operators across industrial, data-center, residential, and retail."
+    },
+    {
+      "slug": "consumer-staples-brands",
+      "name": "Consumer Staples Brands",
+      "description": "Packaged food, beverages, tobacco, and household or personal care brands."
+    },
+    {
+      "slug": "retail-restaurants",
+      "name": "Retail Restaurants",
+      "description": "Grocery, discount/specialty retail, big-box, and restaurant chains."
+    },
+    {
+      "slug": "luxury-apparel",
+      "name": "Luxury Apparel",
+      "description": "Luxury goods, apparel, footwear, and discretionary consumer brands."
+    },
+    {
+      "slug": "regulated-utilities",
+      "name": "Regulated Utilities",
+      "description": "Regulated electric, gas, and water utilities."
+    },
+    {
+      "slug": "recurring-revenue",
+      "name": "Recurring Revenue",
+      "description": "High share of revenue from subscriptions, maintenance contracts, or consumables."
+    },
+    {
+      "slug": "platform-marketplace",
+      "name": "Platform Marketplace",
+      "description": "Two-sided networks or ecosystems with strong network effects."
+    },
+    {
+      "slug": "toll-booth-moat",
+      "name": "Toll Booth Moat",
+      "description": "Mission-critical infrastructure, rails, exchanges, or pipelines with high switching costs."
+    },
+    {
+      "slug": "etf",
+      "name": "ETF",
+      "description": "Exchange-traded funds or index and sector wrappers."
+    },
+    {
+      "slug": "tsx-canadian",
+      "name": "TSX Canadian",
+      "description": "Canadian-listed (.TO) or Canada-domiciled businesses."
+    },
+    {
+      "slug": "adr-international",
+      "name": "ADR International",
+      "description": "Non-North American companies listed via US ADRs or foreign tickers."
+    },
+    {
+      "slug": "core-holding",
+      "name": "Core Holding",
+      "description": "Personal workflow tag for long-term anchor positions."
+    },
+    {
+      "slug": "watchlist",
+      "name": "Watchlist",
+      "description": "Personal workflow tag for candidates being actively tracked."
+    },
+    {
+      "slug": "research-needed",
+      "name": "Research Needed",
+      "description": "Personal workflow tag for tickers flagged for deeper due diligence."
+    }
+  ]
+}

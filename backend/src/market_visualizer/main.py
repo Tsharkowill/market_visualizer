@@ -20,6 +20,7 @@ from market_visualizer.api.routes.comparison_routes import (
     router as comparison_router,
 )
 from market_visualizer.api.routes.datasets_routes import router as datasets_router
+from market_visualizer.api.routes.export_routes import router as export_router
 from market_visualizer.api.routes.workspace_routes import router as workspace_router
 from market_visualizer.assets.registry import sync_from_discovery
 from market_visualizer.catalog.discovery import refresh_discovery
@@ -74,6 +75,7 @@ app.include_router(datasets_router)
 app.include_router(assets_router)
 app.include_router(classification_router)
 app.include_router(comparison_router)
+app.include_router(export_router)
 app.include_router(analytics_router)
 app.include_router(workspace_router)
 

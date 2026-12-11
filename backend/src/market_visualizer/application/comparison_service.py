@@ -59,10 +59,6 @@ def compare_assets_service(
                 PriceObservation(
                     trading_date=obs["trading_date"],
                     close=obs["close"],
-                    open=obs.get("open"),
-                    high=obs.get("high"),
-                    low=obs.get("low"),
-                    volume=obs.get("volume"),
                 )
             )
         meta_dict = s.get("metadata", {})
