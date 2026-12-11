@@ -382,7 +382,7 @@ export async function fetchIndicators(
 
   const qs = searchParams.toString()
   const url = `${API_BASE}/v1/analytics/indicators${qs ? `?${qs}` : ''}`
-  const response = await fetch(url)
+  const response = await fetch(url, { method: 'POST' })
   return parseResponse<OHLCVIndicatorResponse>(response)
 }
 

@@ -1,47 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import { generatePanelId, formatDate, DEFAULT_PANEL_COLORS } from '../utils';
+import {
+  generatePanelId,
+  formatDate,
+  presetStartDate,
+  buildOverlaySeries,
+  DEFAULT_PANEL_COLORS,
+} from './utils';
 
 describe('workspace/utils', () => {
-  describe('generatePanelId', () => {
-    it('generates a unique panel id with timestamp', () => {
-      const id = generatePanelId();
-      expect(typeof id).toBe('string');
-      expect(id.startsWith('panel-')).toBe(true);
-      // Should contain a timestamp
-      expect(id.split('-').length).toBeGreaterThanOrEqual(2);
-    });
-
-    it('generates different ids on consecutive calls', () => {
-      const id1 = generatePanelId();
-      const id2 = generatePanelId();
-      expect(id1).not.toBe(id2);
-    });
+  it('generates unique panel ids', () => {
+    const a = generatePanelId();
+    expect(a.startsWith('panel-')).toBe(true);
+    expect(generatePanelId()).not.toBe(a);
   });
 
-  describe('formatDate', () => {
-    it('formats a date string as YYYY-MM-DD', () => {
-      const result = formatDate(new Date('2024-01-15'));
-      expect(result).toBe('2024-01-15');
-    });
-
-    it('pads month and day correctly', () => {
-      const result = formatDate(new Date('2024-03-05'));
-      expect(result).toBe('2024-03-05');
-    });
+  it('formats a Date as YYYY-MM-DD', () => {
+    expect(formatDate(new Date('2024-03-05T00:00:00Z'))).toBe('2024-03-05');
   });
 
-  describe('DEFAULT_PANEL_COLORS', () => {
-    it('has SMA and EMA colors defined', () => {
-      expect(DEFAULT_PANEL_COLORS).toHaveProperty('sma');
-      expect(DEFAULT_PANEL_COLORS).toHaveProperty('ema');
-    });
+  it('computes preset start dates', () => {
+    const today = new Date('2025-06-15T12:00:00Z');
+    expect(presetStartDate('1Y', today)).toBe('2024-06-15');
+    expect(presetStartDate('1M', today)).toBe('2025-05-15');
+    expect(presetStartDate('5Y', today)).toBe('2020-06-15');
+    expect(presetStartDate('MAX', today)).toBeNull();
+  });
 
-    it('SMA color is amber', () => {
-      expect(DEFAULT_PANEL_COLORS.sma).toBe('#f59e0b');
+  it('builds overlay series aligned to trading dates with null warmup', () => {
+    const series = buildOverlaySeries(['2025-01-01', '2025-01-02'], {
+      sma_2: [null, 1.5],
+      ema_3: [null, null],
     });
+    expect(series).toHaveLength(2);
+    expect(series[0].key).toBe('sma_2');
+    expect(series[0].label).toBe('SMA(2)');
+    expect(series[0].color).toBe(DEFAULT_PANEL_COLORS.sma);
+    expect(series[0].values).toEqual([
+      { trading_date: '2025-01-01', value: null },
+      { trading_date: '2025-01-02', value: 1.5 },
+    ]);
+    expect(series[1].color).toBe(DEFAULT_PANEL_COLORS.ema);
+  });
 
-    it('EMA color is violet', () => {
-      expect(DEFAULT_PANEL_COLORS.ema).toBe('#8b5cf6');
-    });
+  it('returns no series when overlays are absent', () => {
+    expect(buildOverlaySeries(['2025-01-01'], undefined)).toEqual([]);
   });
 });

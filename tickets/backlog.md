@@ -404,7 +404,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Acceptance criteria:** Workspaces reference `visualization_configs` IDs; `schema_version: 1` is validated on save and load; saving never embeds market-data rows; invalid/unsupported configs return structured error feedback; SQLite persistence + API contract tests + OpenAPI/TS staleness check pass.
 
 ### MV-018 — Build initial workspace UI
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-017, MV-010
 
 **Goal:** Compose, render, and save a simple stack-layout workspace containing reusable price charts with optional SMA/EMA overlays (`docs/DESIGN_M4_M6.md §7`).
