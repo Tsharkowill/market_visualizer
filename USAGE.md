@@ -113,3 +113,27 @@ If you change backend API models, regenerate the frontend types (never hand-edit
 ```bash
 cd backend && uv run python ../scripts/export_openapi.py && cd ../frontend && npm run generate:types
 ```
+
+## 9. Seeding Classifications & Custom Tags
+
+`data/tag_taxonomy.json` defines a curated set of durable business-model, thematic, and workflow tags. You can fetch Yahoo Finance `sector`/`industry` metadata offline and seed both `provider_classifications` and `tags`/`asset_tags` into SQLite idempotently:
+
+```bash
+# 1. Fetch sector/industry metadata for lake tickers (resumable, checkpoints every 50)
+cd backend && MARKET_DATA_LAKE_PATH=/path/to/your/market_data \
+  uv run --with yfinance python ../scripts/fetch_yfinance_classifications.py
+
+# 2. Generate tag assignments validated against data/tag_taxonomy.json
+uv run python ../scripts/generate_tag_assignments.py \
+  --metadata ../data/yfinance_metadata.json \
+  --output ../data/tag_assignments.json
+
+# 3. Seed tags, classifications, and assignments into SQLite (uses APP_DATA_DIR / SQLITE_DB_PATH)
+APP_DATA_DIR=/tmp/mv-app uv run python ../scripts/seed_tags.py \
+  --classifications ../data/yfinance_classifications.json \
+  --assignments ../data/tag_assignments.json
+```
+
+Notes:
+- Re-running `seed_tags.py` is idempotent (existing tags and assignments are preserved; pass `--update-descriptions` to sync taxonomy description edits).
+- You can also run `seed_tags.py` with no `--classifications`/`--assignments` flags to seed just the 52 taxonomy tags.
