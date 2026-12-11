@@ -1,7 +1,7 @@
 /**
  * AddToCollectionDialog — choose an existing collection or create a new one.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Collection } from '../../api/client'
 
 export interface CollectionDialogState {
@@ -30,6 +30,15 @@ export function AddToCollectionDialog({
   const [newName, setNewName] = useState('')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      setSelectedCollection(null)
+      setNewName('')
+      setError(null)
+      setCreating(false)
+    }
+  }, [open])
 
   if (!open) return null
 

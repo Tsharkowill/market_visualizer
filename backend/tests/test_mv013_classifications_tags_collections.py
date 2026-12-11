@@ -240,7 +240,7 @@ class TestProviderClassificationAutoPopulate:
             "WHERE asset_id='yfinance:MSFT.TO' ORDER BY scheme"
         ).fetchall()
         schemes = {r[0]: r[1] for r in rows}
-        assert schemes["primary_exchange"] == "TSX"
+        assert schemes["exchange"] == "TSX"
         assert schemes["country"] == "CA"
         assert schemes["currency"] == "CAD"
         conn.close()
@@ -318,7 +318,7 @@ class TestProviderClassificationAutoPopulate:
             "VALUES (?, ?, ?, ?, ?, ?)",
             (
                 "yfinance:AAUC.TO",
-                "primary_exchange",
+                "exchange",
                 "TSX",
                 "yfinance",
                 "symbol_suffix_rule",
@@ -331,7 +331,7 @@ class TestProviderClassificationAutoPopulate:
             conn, asset_id="yfinance:AAUC.TO"
         )
         assert len(result.classifications) == 1
-        assert result.classifications[0].scheme == "primary_exchange"
+        assert result.classifications[0].scheme == "exchange"
         assert result.classifications[0].value == "TSX"
         conn.close()
 
@@ -916,7 +916,7 @@ class TestAPIClassifications:
             "VALUES (?, ?, ?, ?, ?, ?)",
             (
                 "yfinance:AAPL",
-                "primary_exchange",
+                "exchange",
                 "NASDAQ",
                 "yfinance",
                 "symbol_suffix_rule",

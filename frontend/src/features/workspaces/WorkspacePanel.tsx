@@ -35,10 +35,11 @@ export function WorkspacePanel({ panel, index, count, columns, canRemove, onChan
     let cancelled = false;
     setLoading(true);
     setError(null);
+    const hasExplicitDates = Boolean(panel.start_date && panel.end_date);
     fetchIndicators(panel.asset_id, {
       dataset_id: panel.dataset_id,
-      start_date: presetStartDate(panel.preset),
-      end_date: null,
+      start_date: hasExplicitDates ? panel.start_date : presetStartDate(panel.preset),
+      end_date: hasExplicitDates ? panel.end_date : null,
       overlays: JSON.parse(overlayKey) as OverlayDraft[],
     })
       .then((res) => {
@@ -53,7 +54,11 @@ export function WorkspacePanel({ panel, index, count, columns, canRemove, onChan
         );
       })
       .catch((e: unknown) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+        if (!cancelled) {
+          setBars([]);
+          setSeries([]);
+          setError(e instanceof Error ? e.message : String(e));
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -61,7 +66,7 @@ export function WorkspacePanel({ panel, index, count, columns, canRemove, onChan
     return () => {
       cancelled = true;
     };
-  }, [panel.asset_id, panel.dataset_id, panel.preset, overlayKey]);
+  }, [panel.asset_id, panel.dataset_id, panel.preset, panel.start_date, panel.end_date, overlayKey]);
 
   const exists = useMemo(
     () => panel.overlays.some((o) => o.type === newType && o.window === newWindow),
@@ -98,7 +103,13 @@ export function WorkspacePanel({ panel, index, count, columns, canRemove, onChan
         <select
           aria-label="Date range"
           value={panel.preset}
-          onChange={(e) => onChange({ preset: e.target.value as DatePresetValue })}
+          onChange={(e) =>
+            onChange({
+              preset: e.target.value as DatePresetValue,
+              start_date: null,
+              end_date: null,
+            })
+          }
         >
           {DATE_PRESETS.map((p) => (
             <option key={p} value={p}>
@@ -157,7 +168,11 @@ export function WorkspacePanel({ panel, index, count, columns, canRemove, onChan
           onChange={(e) => setNewWindow(Number(e.target.value))}
           style={{ width: 64 }}
         />
-        <button type="button" onClick={addOverlay} disabled={exists || panel.overlays.length >= MAX_OVERLAYS}>
+        <button
+          type="button"
+          onClick={addOverlay}
+          disabled={!Number.isInteger(newWindow) || newWindow < 1 || exists || panel.overlays.length >= MAX_OVERLAYS}
+        >
           Add overlay
         </button>
       </div>

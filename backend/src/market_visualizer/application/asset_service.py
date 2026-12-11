@@ -9,7 +9,8 @@ No FastAPI or HTTP objects — importable from any Python client.
 
 from market_visualizer.catalog.discovery import ensure_discovery, get_discovery_result
 from market_visualizer.catalog.registry import get_dataset_definition
-from market_visualizer.storage.connection import get_connection as _get_connection
+from market_visualizer.data_access.exceptions import DataAccessError
+from market_visualizer.storage.connection import connection_scope
 
 
 def list_assets(
@@ -76,81 +77,82 @@ def list_assets(
         for v in [exchange, currency, country, sector, industry, tag_slugs, collection_id]
     )
 
+    collection_positions: dict[str, int] | None = None
+
     if needs_db and sqlite_db_path:
         try:
-            conn = _get_connection(sqlite_db_path)
-            conn.execute("PRAGMA foreign_keys = ON")
+            with connection_scope(sqlite_db_path) as conn:
+                # --- Classification filters ---
+                filters: list[str] = []
+                params: list = []
 
-            # --- Classification filters ---
-            filters: list[str] = []
-            params: list = []
+                if exchange:
+                    filters.append(
+                        "(scheme = 'exchange' OR scheme = 'primary_exchange') AND value = ?"
+                    )
+                    params.append(exchange)
+                if currency:
+                    filters.append("scheme = 'currency' AND value = ?")
+                    params.append(currency)
+                if country:
+                    filters.append("scheme = 'country' AND value = ?")
+                    params.append(country)
+                if sector:
+                    filters.append("scheme = 'sector' AND value = ?")
+                    params.append(sector)
+                if industry:
+                    filters.append("scheme = 'industry' AND value = ?")
+                    params.append(industry)
 
-            if exchange:
-                filters.append("(scheme = 'primary_exchange' OR scheme = 'exchange') AND value = ?")
-                params.append(exchange)
-            if currency:
-                filters.append("scheme = 'currency' AND value = ?")
-                params.append(currency)
-            if country:
-                filters.append("scheme = 'country' AND value = ?")
-                params.append(country)
-            if sector:
-                filters.append("scheme = 'sector' AND value = ?")
-                params.append(sector)
-            if industry:
-                filters.append("scheme = 'industry' AND value = ?")
-                params.append(industry)
+                if filters:
+                    base_select = "SELECT DISTINCT asset_id FROM provider_classifications WHERE "
+                    filter_sql = base_select + filters[0]
+                    if len(filters) > 1:
+                        for f in filters[1:]:
+                            filter_sql += (
+                                f" INTERSECT SELECT DISTINCT asset_id "
+                                f"FROM provider_classifications WHERE {f}"
+                            )
+                    filtered = {row[0] for row in conn.execute(filter_sql, params).fetchall()}
+                    candidate_ids &= filtered
 
-            if filters:
-                base_select = "SELECT DISTINCT asset_id FROM provider_classifications WHERE "
-                filter_sql = base_select + filters[0]
-                if len(filters) > 1:
-                    for f in filters[1:]:
-                        filter_sql += (
-                            f" INTERSECT SELECT DISTINCT asset_id "
-                            f"FROM provider_classifications WHERE {f}"
-                        )
-                filtered = set(row[0] for row in conn.execute(filter_sql, params).fetchall())
-                candidate_ids &= filtered
+                # --- Tag filters (AND logic: asset must have ALL specified tags) ---
+                if tag_slugs:
+                    slug_list = [s.strip() for s in tag_slugs.split(",") if s.strip()]
+                    if slug_list:
+                        for tag_slug in slug_list:
+                            tag_assets = {
+                                row[0]
+                                for row in conn.execute(
+                                    """
+                                    SELECT at.asset_id
+                                    FROM asset_tags at
+                                    JOIN tags t ON at.tag_id = t.id
+                                    WHERE t.slug = ?
+                                    """,
+                                    (tag_slug,),
+                                ).fetchall()
+                            }
+                            candidate_ids &= tag_assets
 
-            # --- Tag filters (AND logic: asset must have ALL specified tags) ---
-            if tag_slugs:
-                slug_list = [s.strip() for s in tag_slugs.split(",") if s.strip()]
-                if slug_list:
-                    for tag_slug in slug_list:
-                        tag_assets = set(
-                            row[0]
-                            for row in conn.execute(
-                                """
-                                SELECT at.asset_id
-                                FROM asset_tags at
-                                JOIN tags t ON at.tag_id = t.id
-                                WHERE t.slug = ?
-                                """,
-                                (tag_slug,),
-                            ).fetchall()
-                        )
-                        candidate_ids &= tag_assets
-
-            # --- Collection filter ---
-            if collection_id:
-                coll_assets = set(
-                    row[0]
-                    for row in conn.execute(
-                        "SELECT asset_id FROM collection_items WHERE collection_id = ?",
+                # --- Collection filter (preserve position ASC order) ---
+                if collection_id:
+                    coll_rows = conn.execute(
+                        """
+                        SELECT asset_id, position
+                        FROM collection_items
+                        WHERE collection_id = ?
+                        ORDER BY position ASC
+                        """,
                         (collection_id,),
                     ).fetchall()
-                )
-                candidate_ids &= coll_assets
-
-            conn.close()
+                    collection_positions = {row[0]: row[1] for row in coll_rows}
+                    candidate_ids &= set(collection_positions.keys())
         except Exception as exc:
-            # If DB access fails, return an error rather than crashing
-            return {
-                "assets": [],
-                "pagination": {"total": 0, "limit": limit, "offset": offset, "has_more": False},
-                "error": f"INTERNAL_ERROR: {exc}",
-            }
+            raise DataAccessError(
+                code="STORAGE_ERROR",
+                message="Failed to query asset metadata.",
+            ) from exc
 
     # If no candidates remain after filtering, return empty
     if not candidate_ids:
@@ -169,7 +171,8 @@ def list_assets(
         candidate_ids = {
             aid
             for aid in candidate_ids
-            if q_lower in discovery_lookup.get(aid, {}).provider_symbol.lower()
+            if (ti := discovery_lookup.get(aid)) is not None
+            and q_lower in ti.provider_symbol.lower()
         }
 
     all_assets = []
@@ -194,6 +197,19 @@ def list_assets(
                 ),
             }
         )
+
+    # Sort deterministically: preserve collection order when filtering by collection,
+    # otherwise sort by (provider_symbol, asset_id) for stable pagination.
+    if collection_positions is not None:
+        all_assets.sort(
+            key=lambda item: (
+                collection_positions.get(item["asset_id"], 10**9),
+                item["provider_symbol"],
+                item["asset_id"],
+            )
+        )
+    else:
+        all_assets.sort(key=lambda item: (item["provider_symbol"], item["asset_id"]))
 
     total = len(all_assets)
 

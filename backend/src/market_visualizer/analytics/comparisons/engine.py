@@ -25,6 +25,7 @@ from market_visualizer.analytics.comparisons.models import (
     WarningCode,
 )
 from market_visualizer.analytics.comparisons.normalization import (
+    find_common_baseline_index,
     normalize_series,
 )
 
@@ -61,11 +62,18 @@ def compare_assets(
     Raises:
         ValueError: If fewer than 2 or more than 10 series, or invalid window.
     """
-    # --- Bounds checking ---
+    # --- Bounds & upfront parameter checking ---
     if len(series) < 2:
         raise ValueError("Comparison requires at least 2 series.")
     if len(series) > 10:
         raise ValueError("Comparison supports maximum 10 series.")
+    asset_ids = [s.asset_id for s in series]
+    if len(asset_ids) != len(set(asset_ids)):
+        raise ValueError("Comparison series must have unique asset_ids.")
+    if rolling_correlation_window is not None and rolling_correlation_window < 2:
+        raise ValueError(
+            f"rolling_correlation_window must be >= 2, got {rolling_correlation_window}."
+        )
 
     # --- 1. Calendar alignment ---
     alignment_result = align_series(
@@ -82,31 +90,45 @@ def compare_assets(
     )
 
     # Attach real metadata to normalized series
-    for i, (norm, comp_series) in enumerate(zip(normalized, series)):
+    for norm, comp_series in zip(normalized, series):
         norm.asset_id = comp_series.asset_id
         norm.currency = comp_series.metadata.currency
         norm.exchange = comp_series.metadata.exchange
         norm.snapshot_date = comp_series.metadata.snapshot_date
 
-    # --- 3. Currency warnings ---
+    # --- 3. Warnings (alignment + common-date check for outer_null + currency) ---
     warnings = list(alignment_result.warnings)
+    if (
+        alignment == ComparisonAlignment.OUTER_NULL
+        and alignment_result.trading_dates
+        and find_common_baseline_index(alignment_result.series_data) is None
+        and not any(w.code == WarningCode.NO_COMMON_DATES for w in warnings)
+    ):
+        warnings.append(
+            ComparisonWarning(
+                code=WarningCode.NO_COMMON_DATES,
+                message="No trading dates are shared by all requested assets.",
+            )
+        )
     _add_currency_warnings(series, warnings)
 
-    # --- 4. Pairwise return correlation ---
+    # --- 4. Pairwise return correlation (strictly on aligned series) ---
     correlation_matrix: PairwiseCorrelationMatrix | None = None
     rolling_corr: RollingCorrelationSeries | None = None
 
     if alignment_result.trading_dates:
-        # Pass ComparisonSeries directly — correlation module extracts close prices
-        correlation_matrix = compute_return_correlation(*series)
+        correlation_matrix = compute_return_correlation(
+            *alignment_result.series_data,
+            asset_ids=asset_ids,
+        )
 
         if rolling_correlation_window is not None:
-            if rolling_correlation_window < 2:
-                raise ValueError(
-                    f"rolling_correlation_window must be >= 2, got {rolling_correlation_window}."
-                )
-            # Use actual ComparisonSeries — rolling correlation extracts returns internally
-            rolling_corr = compute_rolling_correlation(*series, window=rolling_correlation_window)
+            rolling_corr = compute_rolling_correlation(
+                *alignment_result.series_data,
+                window=rolling_correlation_window,
+                asset_ids=asset_ids,
+                dates=alignment_result.trading_dates,
+            )
 
     # --- 5. Build metadata_map ---
     metadata_map: dict[str, list[ComparisonSeriesMetadata]] = {}

@@ -289,10 +289,15 @@ describe('ExplorerView', () => {
   })
 
   it('loads more assets button appears when results exceed page size', async () => {
-    mockFetchAssetsFiltered.mockResolvedValue({
-      assets: TEST_ASSETS.slice(0, 2),
-      pagination: { total: 200, page: 1, per_page: 50 },
-    })
+    mockFetchAssetsFiltered
+      .mockResolvedValueOnce({
+        assets: TEST_ASSETS.slice(0, 2),
+        pagination: { total: 200, limit: 50, offset: 0, has_more: true },
+      })
+      .mockResolvedValueOnce({
+        assets: TEST_ASSETS.slice(2, 4),
+        pagination: { total: 200, limit: 50, offset: 50, has_more: true },
+      })
     render(<ExplorerView />)
     await waitDebounce()
 

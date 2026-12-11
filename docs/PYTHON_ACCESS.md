@@ -19,6 +19,7 @@ Paths come from environment variables (read once when `market_visualizer.setting
 cd backend
 MARKET_DATA_LAKE_PATH=/path/to/lake APP_DATA_DIR=/tmp/mv-app \
   uv run python ../scripts/python_access_example.py            # first two discovered assets
+MARKET_DATA_LAKE_PATH=/path/to/lake APP_DATA_DIR=/tmp/mv-app \
   uv run python ../scripts/python_access_example.py AAPL MSFT   # or choose tickers
 ```
 

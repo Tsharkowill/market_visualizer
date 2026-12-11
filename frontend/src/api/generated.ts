@@ -352,6 +352,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assets/{asset_id}/ohlcv/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export bounded OHLCV (optional indicators) as CSV or Parquet
+         * @description Download bounded OHLCV for one asset, with optional indicator columns.
+         */
+        get: operations["export_ohlcv_endpoint_api_v1_assets__asset_id__ohlcv_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comparison/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export a bounded cross-asset comparison as CSV or Parquet
+         * @description Download a tidy long-format comparison for 2-10 assets.
+         */
+        get: operations["export_comparison_endpoint_api_v1_comparison_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analytics/indicators": {
         parameters: {
             query?: never;
@@ -390,9 +430,6 @@ export interface paths {
         /**
          * Create a visualization config
          * @description Create a new visualization config with validation.
-         *
-         *     Accepts a JSON string in the `config` query parameter containing the
-         *     full config dict (with schema_version, kind, etc.).
          */
         post: operations["create_visualization_config_endpoint_api_v1_visualization_configs_post"];
         delete?: never;
@@ -509,6 +546,38 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
+         * Alignment
+         * @description Calendar alignment for asset_comparison.
+         * @enum {string}
+         */
+        Alignment: "inner" | "outer_null";
+        /**
+         * AssetComparisonConfig
+         * @description Configuration for kind='asset_comparison'.
+         */
+        AssetComparisonConfig: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "asset_comparison";
+            /**
+             * Schema Version
+             * @description Schema version — must be 1.
+             * @constant
+             */
+            schema_version: 1;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Asset Ids */
+            asset_ids: string[];
+            date_range: components["schemas"]["DateRange"];
+            /** @default inner */
+            alignment: components["schemas"]["Alignment"];
+            /** @default base_100 */
+            normalization: components["schemas"]["Normalization"];
+        };
+        /**
          * AssetInfo
          * @description Single asset info for the list endpoint.
          */
@@ -614,6 +683,13 @@ export interface components {
             description?: string | null;
         };
         /**
+         * CollectionEnvelope
+         * @description Single collection wrapper returned on create.
+         */
+        CollectionEnvelope: {
+            collection: components["schemas"]["Collection"];
+        };
+        /**
          * CollectionItem
          * @description An asset within a collection, with ordering.
          */
@@ -624,6 +700,47 @@ export interface components {
             position: number;
             /** Added At */
             added_at: string;
+        };
+        /**
+         * CollectionItemAddedResponse
+         * @description Response returned when adding an asset to a collection.
+         */
+        CollectionItemAddedResponse: {
+            /** Collection Id */
+            collection_id: string;
+            /** Asset Id */
+            asset_id: string;
+            /** Position */
+            position: number;
+            /** Added At */
+            added_at: string;
+        };
+        /**
+         * CollectionListItem
+         * @description A lightweight collection listing (without items).
+         */
+        CollectionListItem: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+            /** Item Count */
+            item_count: number;
+        };
+        /**
+         * CollectionListResponse
+         * @description Paginated list of collections.
+         */
+        CollectionListResponse: {
+            /** Collections */
+            collections: components["schemas"]["CollectionListItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
         };
         /**
          * CollectionUpdate
@@ -675,14 +792,16 @@ export interface components {
              * Alignment
              * @description Calendar alignment: 'inner' (intersection) or 'outer_null' (union).
              * @default inner
+             * @enum {string}
              */
-            alignment: string;
+            alignment: "inner" | "outer_null";
             /**
              * Normalization
              * @description Normalization method: 'base_100', 'cumulative_return', or 'raw'.
              * @default base_100
+             * @enum {string}
              */
-            normalization: string;
+            normalization: "base_100" | "cumulative_return" | "raw";
             /**
              * Start Date
              * @description Optional inclusive start date (YYYY-MM-DD).
@@ -958,27 +1077,46 @@ export interface components {
             total_assets: number;
         };
         /**
-         * ErrorDetail
-         * @description Machine-readable error envelope.
+         * DatePreset
+         * @description Supported date-range presets.
+         * @enum {string}
          */
-        ErrorDetail: {
-            /**
-             * Code
-             * @description Machine-readable error code.
-             */
+        DatePreset: "1M" | "3M" | "6M" | "1Y" | "5Y" | "MAX";
+        /**
+         * DateRange
+         * @description Either a preset or explicit start/end dates.
+         *
+         *     Validates that either ``preset`` or both ``start_date`` and ``end_date``
+         *     are provided (mutually exclusive), dates are valid ISO ``YYYY-MM-DD``,
+         *     and ``start_date <= end_date``.
+         */
+        DateRange: {
+            preset?: components["schemas"]["DatePreset"] | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+        };
+        /**
+         * ErrorDetails
+         * @description Machine-readable error envelope payload.
+         */
+        ErrorDetails: {
+            /** Code */
             code: string;
-            /**
-             * Message
-             * @description Safe human-readable error message.
-             */
+            /** Message */
             message: string;
-            /**
-             * Details
-             * @description Optional additional error details.
-             */
+            /** Details */
             details?: {
                 [key: string]: unknown;
             } | unknown[] | null;
+        };
+        /**
+         * ErrorEnvelope
+         * @description Standard /api/v1 error envelope.
+         */
+        ErrorEnvelope: {
+            error: components["schemas"]["ErrorDetails"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -995,6 +1133,12 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * Normalization
+         * @description Normalization modes for asset_comparison.
+         * @enum {string}
+         */
+        Normalization: "base_100" | "cumulative_return" | "raw";
         /**
          * NormalizedSeriesSchema
          * @description A normalized comparison series in the response.
@@ -1111,6 +1255,61 @@ export interface components {
             truncated?: boolean | null;
         };
         /**
+         * OHLCVIndicatorResponse
+         * @description OHLCV response extended with aligned indicator overlay series.
+         */
+        OHLCVIndicatorResponse: {
+            /**
+             * Asset Id
+             * @description Canonical asset identifier.
+             */
+            asset_id: string;
+            /**
+             * Provider Symbol
+             * @description Verbatim provider symbol.
+             */
+            provider_symbol: string;
+            /**
+             * Dataset Id
+             * @description Dataset queried.
+             */
+            dataset_id: string;
+            /**
+             * Frequency
+             * @description Observation frequency.
+             */
+            frequency: string;
+            /**
+             * Price Adjustment
+             * @description Price adjustment type.
+             */
+            price_adjustment?: string | null;
+            /**
+             * Currency
+             * @description Currency code.
+             */
+            currency?: string | null;
+            /**
+             * Exchange Timezone
+             * @description Exchange timezone (IANA).
+             */
+            exchange_timezone: string;
+            /**
+             * Bars
+             * @description Ordered OHLCV bars (ascending by trading_date).
+             */
+            bars: components["schemas"]["OHLCVBar"][];
+            /** @description Coverage metadata. */
+            coverage: components["schemas"]["OHLCVCoverage"];
+            /**
+             * Overlays
+             * @description Map of overlay key (e.g. 'sma_20', 'ema_50') to aligned values.
+             */
+            overlays?: {
+                [key: string]: (number | null)[];
+            };
+        };
+        /**
          * OHLCVResponse
          * @description Full OHLCV response with metadata.
          */
@@ -1159,6 +1358,21 @@ export interface components {
             coverage: components["schemas"]["OHLCVCoverage"];
         };
         /**
+         * Overlay
+         * @description A technical-overlay specification.
+         */
+        Overlay: {
+            type: components["schemas"]["OverlayType"];
+            /** Window */
+            window: number;
+        };
+        /**
+         * OverlayType
+         * @description Supported overlay types for price_time_series.
+         * @enum {string}
+         */
+        OverlayType: "sma" | "ema";
+        /**
          * PaginatedAssets
          * @description Paginated asset list response.
          */
@@ -1177,8 +1391,22 @@ export interface components {
             };
         };
         /**
+         * PaginationMeta
+         * @description Standard pagination metadata.
+         */
+        PaginationMeta: {
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Has More */
+            has_more: boolean;
+        };
+        /**
          * Panel
-         * @description A single panel inside a workspace layout.
+         * @description A single panel inside a workspace layout (reference-only, no embedded data).
          */
         Panel: {
             /** Panel Id */
@@ -1189,13 +1417,6 @@ export interface components {
             order: number;
             /** Span */
             span: number;
-            /**
-             * Config
-             * @description Panel configuration (asset, date range, overlays, etc.).
-             */
-            config?: {
-                [key: string]: unknown;
-            };
         };
         /**
          * PriceObservationSchema
@@ -1232,6 +1453,30 @@ export interface components {
              * @description Volume (optional).
              */
             volume?: number | null;
+        };
+        /**
+         * PriceTimeSeriesConfig
+         * @description Configuration for kind='price_time_series'.
+         */
+        PriceTimeSeriesConfig: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "price_time_series";
+            /**
+             * Schema Version
+             * @description Schema version — must be 1.
+             * @constant
+             */
+            schema_version: 1;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Asset Id */
+            asset_id: string;
+            date_range: components["schemas"]["DateRange"];
+            /** Overlays */
+            overlays?: components["schemas"]["Overlay"][];
         };
         /**
          * ProviderClassification
@@ -1368,6 +1613,15 @@ export interface components {
             description?: string | null;
         };
         /**
+         * TagListResponse
+         * @description Paginated list of tags.
+         */
+        TagListResponse: {
+            /** Tags */
+            tags: components["schemas"]["Tag"][];
+            pagination: components["schemas"]["PaginationMeta"];
+        };
+        /**
          * TagUpdate
          * @description Request body for updating a tag's name or description.
          */
@@ -1397,6 +1651,41 @@ export interface components {
             ctx?: Record<string, never>;
         };
         /**
+         * VisualizationConfigListResponse
+         * @description Paginated list of visualization configurations.
+         */
+        VisualizationConfigListResponse: {
+            /** Visualization Configs */
+            visualization_configs: components["schemas"]["VisualizationConfigResponse"][];
+            pagination: components["schemas"]["WorkspacePagination"];
+        };
+        /**
+         * VisualizationConfigResponse
+         * @description Stored visualization configuration returned by the API.
+         */
+        VisualizationConfigResponse: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "price_time_series" | "asset_comparison";
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            /** Config */
+            config: components["schemas"]["PriceTimeSeriesConfig"] | components["schemas"]["AssetComparisonConfig"];
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
          * WorkspaceCreate
          * @description Request body for creating a workspace.
          */
@@ -1415,17 +1704,64 @@ export interface components {
             /**
              * Schema Version
              * @description Schema version — must be 1.
+             * @constant
              */
-            schema_version: number;
+            schema_version: 1;
             /**
              * Type
              * @default stack
+             * @constant
              */
-            type: string;
+            type: "stack";
             /** Columns */
             columns: number;
             /** Panels */
             panels: components["schemas"]["Panel"][];
+        };
+        /**
+         * WorkspaceListResponse
+         * @description Paginated list of workspaces.
+         */
+        WorkspaceListResponse: {
+            /** Workspaces */
+            workspaces: components["schemas"]["WorkspaceResponse"][];
+            pagination: components["schemas"]["WorkspacePagination"];
+        };
+        /**
+         * WorkspacePagination
+         * @description Pagination metadata for workspace and visualization config lists.
+         */
+        WorkspacePagination: {
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Has More */
+            has_more: boolean;
+        };
+        /**
+         * WorkspaceResponse
+         * @description Stored workspace returned by the API.
+         */
+        WorkspaceResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Schema Version
+             * @constant
+             */
+            schema_version: 1;
+            layout: components["schemas"]["WorkspaceLayout"];
+            /** Created At */
+            created_at: string;
+            /** Updated At */
+            updated_at: string;
         };
         /**
          * WorkspaceUpdate
@@ -1566,7 +1902,7 @@ export interface operations {
                 start_date?: string | null;
                 /** @description End date (inclusive, ISO YYYY-MM-DD). */
                 end_date?: string | null;
-                /** @description Maximum row limit. */
+                /** @description Maximum row limit (max 20,000). */
                 max_rows?: number | null;
             };
             header?: never;
@@ -1617,9 +1953,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ClassificationList"];
                 };
             };
             /** @description Validation Error */
@@ -1687,9 +2021,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["TagListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1942,9 +2274,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CollectionListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1977,9 +2307,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CollectionEnvelope"];
                 };
             };
             /** @description Validation Error */
@@ -2045,9 +2373,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CollectionWithItems"];
                 };
             };
             /** @description Validation Error */
@@ -2112,9 +2438,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CollectionItemAddedResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2178,9 +2502,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CollectionWithItems"];
                 };
             };
             /** @description Validation Error */
@@ -2222,7 +2544,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorDetail"];
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Validation error (malformed series). */
@@ -2231,7 +2553,89 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorDetail"];
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    export_ohlcv_endpoint_api_v1_assets__asset_id__ohlcv_export_get: {
+        parameters: {
+            query?: {
+                /** @description 'csv' or 'parquet'. */
+                format?: string;
+                /** @description Dataset to query. */
+                dataset_id?: string;
+                start_date?: string | null;
+                end_date?: string | null;
+                /** @description Row bound (1..20000). */
+                max_rows?: number | null;
+                /** @description Comma-separated, e.g. 'sma:20,ema:50,rsi:14,volatility:20,returns,drawdown'. */
+                indicators?: string | null;
+            };
+            header?: never;
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_comparison_endpoint_api_v1_comparison_export_get: {
+        parameters: {
+            query?: {
+                /** @description Repeat for each asset (2..10). */
+                asset_ids?: string[] | null;
+                /** @description 'csv' or 'parquet'. */
+                format?: string;
+                /** @description Dataset to query. */
+                dataset_id?: string;
+                start_date?: string | null;
+                end_date?: string | null;
+                /** @description 'inner' or 'outer_null'. */
+                alignment?: string;
+                /** @description 'base_100', 'cumulative_return', or 'raw'. */
+                normalization?: string;
+                /** @description Per-asset row bound (1..20000). */
+                max_rows?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2262,9 +2666,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["OHLCVIndicatorResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2296,9 +2698,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["VisualizationConfigListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2334,7 +2734,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["VisualizationConfigResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2365,9 +2765,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["VisualizationConfigResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2403,9 +2801,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["VisualizationConfigResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2466,9 +2862,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WorkspaceListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2501,7 +2895,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["WorkspaceResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2532,9 +2926,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WorkspaceResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2569,9 +2961,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["WorkspaceResponse"];
                 };
             };
             /** @description Validation Error */

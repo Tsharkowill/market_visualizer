@@ -18,6 +18,15 @@ export const DEFAULT_PANEL_COLORS: Record<string, string> = {
   ema: '#8b5cf6', // violet
 };
 
+const OVERLAY_PALETTE = [
+  '#f59e0b', // amber
+  '#8b5cf6', // violet
+  '#10b981', // emerald
+  '#ec4899', // pink
+  '#06b6d4', // cyan
+  '#ef4444', // red
+];
+
 /** Format a Date as ISO YYYY-MM-DD (UTC). */
 export function formatDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -38,12 +47,23 @@ export function buildOverlaySeries(
   overlays: Record<string, Array<number | null>> | undefined,
 ): OverlaySeries[] {
   if (!overlays) return [];
-  return Object.entries(overlays).map(([key, values]) => {
+  const usedColors = new Set<string>();
+  return Object.entries(overlays).map(([key, values], index) => {
     const [type, window] = key.split('_');
+    const preferred = DEFAULT_PANEL_COLORS[type];
+    let color: string;
+    if (preferred && !usedColors.has(preferred)) {
+      color = preferred;
+    } else {
+      color =
+        OVERLAY_PALETTE.find((c) => !usedColors.has(c)) ??
+        OVERLAY_PALETTE[index % OVERLAY_PALETTE.length];
+    }
+    usedColors.add(color);
     return {
       key,
       label: `${type.toUpperCase()}(${window})`,
-      color: DEFAULT_PANEL_COLORS[type] ?? '#10b981',
+      color,
       values: tradingDates.map((trading_date, i) => ({
         trading_date,
         value: values[i] ?? null,

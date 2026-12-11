@@ -21,14 +21,17 @@ from market_visualizer.analytics.models import (
 )
 
 
-def _validate_series(
-    series: list[PriceObservation], *, min_length: int = 1, require_window: int | None = None
-) -> None:
+def _validate_series(series: list[PriceObservation], *, min_length: int = 1) -> None:
     """Validate series constraints shared across primitives."""
     if len(series) < min_length:
         raise ValueError(
             f"Series must contain at least {min_length} observation(s), got {len(series)}."
         )
+    for idx, obs in enumerate(series):
+        if not math.isfinite(obs.close):
+            raise ValueError(
+                f"Series contains non-finite close price at index {idx} ({obs.trading_date})."
+            )
     # Check sorted ascending by trading_date, no duplicates
     for i in range(1, len(series)):
         if series[i].trading_date <= series[i - 1].trading_date:
@@ -132,6 +135,9 @@ def sma(
     _validate_window(window, min_value=1)
 
     prices = _extract_prices(series)
+    if len(prices) < window:
+        return SmaResult(values=[None] * len(prices), window=window)
+
     warmup = window - 1  # indices 0..window-2 are None; first valid at window-1
     values: list[float | None] = [None] * warmup
 
@@ -175,6 +181,9 @@ def ema(
 
     prices = _extract_prices(series)
     alpha = 2.0 / (window + 1.0)
+    if len(prices) < window:
+        return EmaResult(values=[None] * len(prices), window=window, alpha=alpha)
+
     values: list[float | None] = [None] * window
 
     # Seed: SMA of first ``window`` bars at index ``window - 1``
@@ -213,6 +222,9 @@ def rsi(
     _validate_window(window, min_value=1)
 
     prices = _extract_prices(series)
+    if len(prices) <= window:
+        return RsiResult(values=[None] * len(prices), window=window)
+
     values: list[float | None] = [None] * (window + 1)  # indices 0..window are None
 
     # Compute gains and losses
@@ -222,11 +234,6 @@ def rsi(
         delta = prices[t] - prices[t - 1]
         gains.append(max(delta, 0.0))
         losses.append(max(-delta, 0.0))
-
-    # First valid value at index ``window`` (needs gains[0..window-1] which are delta[1..window])
-    if len(gains) < window:
-        # Not enough data points for first RSI value — all None
-        return RsiResult(values=values, window=window)
 
     # Average gain/loss at index window
     avg_gain = sum(gains[0:window]) / window
@@ -282,6 +289,19 @@ def rolling_volatility(
     """
     _validate_series(series)
     _validate_window(window, min_value=2)
+    if annualization_factor is not None and annualization_factor <= 0:
+        raise ValueError(
+            f"annualization_factor must be a positive integer or None, got {annualization_factor}."
+        )
+
+    unit = "fraction_annualized" if annualization_factor is not None else "fraction_per_period"
+    if len(series) <= window:
+        return RollingVolatilityResult(
+            values=[None] * len(series),
+            window=window,
+            annualization_factor=annualization_factor,
+            unit=unit,
+        )
 
     # Compute simple returns first
     returns_result = returns(series, method="simple")

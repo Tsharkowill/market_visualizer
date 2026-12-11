@@ -17,13 +17,24 @@ Endpoints:
 - DELETE /api/v1/workspaces/{ws_id}              — delete one
 """
 
+import json
+
 from fastapi import APIRouter, HTTPException, Query
 
 from market_visualizer.exceptions import ErrorDetails, map_error
 from market_visualizer.settings import settings
-from market_visualizer.storage.connection import get_connection
-from market_visualizer.workspaces.models import WorkspaceCreate, WorkspaceUpdate
+from market_visualizer.storage.connection import connection_scope
+from market_visualizer.workspaces.models import (
+    VisualizationConfigListResponse,
+    VisualizationConfigResponse,
+    WorkspaceCreate,
+    WorkspaceListResponse,
+    WorkspaceResponse,
+    WorkspaceUpdate,
+)
 from market_visualizer.workspaces.service import (
+    InvalidConfigError,
+    ResourceInUseError,
     create_visualization_config,
     create_workspace,
     delete_visualization_config,
@@ -39,7 +50,7 @@ from market_visualizer.workspaces.service import (
 router = APIRouter(prefix="/api/v1", tags=["visualization-configs", "workspaces"])
 
 
-def _error_response(error: ErrorDetails, status_code: int = 500) -> dict:
+def _error_response(error: ErrorDetails) -> dict:
     """Build the standard error envelope."""
     return {"error": error.model_dump()}
 
@@ -51,7 +62,7 @@ def _error_response(error: ErrorDetails, status_code: int = 500) -> dict:
 
 @router.get(
     "/visualization-configs",
-    response_model=dict,
+    response_model=VisualizationConfigListResponse,
     summary="List all visualization configs",
 )
 async def list_visualization_configs_endpoint(
@@ -60,8 +71,13 @@ async def list_visualization_configs_endpoint(
 ):
     """Return a paginated list of visualization configs."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = list_visualization_configs(conn, limit=limit, offset=offset)
+    except InvalidConfigError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="INVALID_CONFIG", message=str(exc))),
+        )
     except Exception as exc:
         error = map_error(exc)
         raise HTTPException(status_code=500, detail=_error_response(error))
@@ -71,6 +87,7 @@ async def list_visualization_configs_endpoint(
 
 @router.post(
     "/visualization-configs",
+    response_model=VisualizationConfigResponse,
     status_code=201,
     summary="Create a visualization config",
 )
@@ -79,16 +96,10 @@ async def create_visualization_config_endpoint(
     kind: str = Query(..., description="Discriminator: 'price_time_series' or 'asset_comparison'."),
     config: str = Query(..., description="JSON-serialized visualization config body."),
 ):
-    """Create a new visualization config with validation.
-
-    Accepts a JSON string in the `config` query parameter containing the
-    full config dict (with schema_version, kind, etc.).
-    """
-    import json as _json
-
+    """Create a new visualization config with validation."""
     try:
-        config_dict = _json.loads(config)
-    except _json.JSONDecodeError as exc:
+        config_dict = json.loads(config)
+    except json.JSONDecodeError as exc:
         raise HTTPException(
             status_code=422,
             detail=_error_response(
@@ -99,8 +110,33 @@ async def create_visualization_config_endpoint(
             ),
         )
 
+    if not isinstance(config_dict, dict):
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(
+                ErrorDetails(
+                    code="VALIDATION_ERROR",
+                    message="config must be a JSON object.",
+                )
+            ),
+        )
+
+    if config_dict.get("kind") != kind:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(
+                ErrorDetails(
+                    code="VALIDATION_ERROR",
+                    message=(
+                        f"Query parameter kind='{kind}' does not match "
+                        f"config.kind='{config_dict.get('kind')}'."
+                    ),
+                )
+            ),
+        )
+
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = create_visualization_config(conn, title=title, config_dict=config_dict)
     except ValueError as exc:
         raise HTTPException(
@@ -121,14 +157,19 @@ async def create_visualization_config_endpoint(
 
 @router.get(
     "/visualization-configs/{viz_id}",
-    response_model=dict,
+    response_model=VisualizationConfigResponse,
     summary="Get a visualization config by id",
 )
 async def get_visualization_config_endpoint(viz_id: str):
     """Look up a visualization config by its id."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = get_visualization_config(conn, viz_id=viz_id)
+    except InvalidConfigError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="INVALID_CONFIG", message=str(exc))),
+        )
     except Exception as exc:
         error = map_error(exc)
         raise HTTPException(status_code=500, detail=_error_response(error))
@@ -148,7 +189,7 @@ async def get_visualization_config_endpoint(viz_id: str):
 
 @router.put(
     "/visualization-configs/{viz_id}",
-    response_model=dict,
+    response_model=VisualizationConfigResponse,
     summary="Update a visualization config",
 )
 async def update_visualization_config_endpoint(
@@ -159,11 +200,9 @@ async def update_visualization_config_endpoint(
     """Update a visualization config."""
     config_dict = None
     if config is not None:
-        import json as _json
-
         try:
-            config_dict = _json.loads(config)
-        except _json.JSONDecodeError as exc:
+            config_dict = json.loads(config)
+        except json.JSONDecodeError as exc:
             raise HTTPException(
                 status_code=422,
                 detail=_error_response(
@@ -175,7 +214,7 @@ async def update_visualization_config_endpoint(
             )
 
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = update_visualization_config(
                 conn, viz_id=viz_id, title=title, config_dict=config_dict
             )
@@ -214,8 +253,15 @@ async def update_visualization_config_endpoint(
 async def delete_visualization_config_endpoint(viz_id: str):
     """Delete a visualization config."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             deleted = delete_visualization_config(conn, viz_id=viz_id)
+    except ResourceInUseError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=_error_response(
+                ErrorDetails(code="VISUALIZATION_CONFIG_IN_USE", message=str(exc))
+            ),
+        )
     except Exception as exc:
         error = map_error(exc)
         raise HTTPException(status_code=500, detail=_error_response(error))
@@ -239,7 +285,7 @@ async def delete_visualization_config_endpoint(viz_id: str):
 
 @router.get(
     "/workspaces",
-    response_model=dict,
+    response_model=WorkspaceListResponse,
     summary="List all workspaces",
 )
 async def list_workspaces_endpoint(
@@ -248,8 +294,13 @@ async def list_workspaces_endpoint(
 ):
     """Return a paginated list of workspaces."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = list_workspaces(conn, limit=limit, offset=offset)
+    except InvalidConfigError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="INVALID_CONFIG", message=str(exc))),
+        )
     except Exception as exc:
         error = map_error(exc)
         raise HTTPException(status_code=500, detail=_error_response(error))
@@ -259,6 +310,7 @@ async def list_workspaces_endpoint(
 
 @router.post(
     "/workspaces",
+    response_model=WorkspaceResponse,
     status_code=201,
     summary="Create a workspace",
 )
@@ -269,7 +321,7 @@ async def create_workspace_endpoint(body: WorkspaceCreate):
     all panel visualization_ids reference existing visualization_configs.
     """
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = create_workspace(
                 conn,
                 name=body.name,
@@ -295,14 +347,19 @@ async def create_workspace_endpoint(body: WorkspaceCreate):
 
 @router.get(
     "/workspaces/{ws_id}",
-    response_model=dict,
+    response_model=WorkspaceResponse,
     summary="Get a workspace by id",
 )
 async def get_workspace_endpoint(ws_id: str):
     """Look up a workspace by its id."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = get_workspace(conn, ws_id=ws_id)
+    except InvalidConfigError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="INVALID_CONFIG", message=str(exc))),
+        )
     except Exception as exc:
         error = map_error(exc)
         raise HTTPException(status_code=500, detail=_error_response(error))
@@ -322,7 +379,7 @@ async def get_workspace_endpoint(ws_id: str):
 
 @router.put(
     "/workspaces/{ws_id}",
-    response_model=dict,
+    response_model=WorkspaceResponse,
     summary="Update a workspace",
 )
 async def update_workspace_endpoint(
@@ -331,7 +388,7 @@ async def update_workspace_endpoint(
 ):
     """Update a workspace."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = update_workspace(
                 conn,
                 ws_id=ws_id,
@@ -374,7 +431,7 @@ async def update_workspace_endpoint(
 async def delete_workspace_endpoint(ws_id: str):
     """Delete a workspace."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             deleted = delete_workspace(conn, ws_id=ws_id)
     except Exception as exc:
         error = map_error(exc)

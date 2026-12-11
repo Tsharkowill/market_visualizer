@@ -226,4 +226,4 @@ class RollingCorrelationSeries:
 
     dates: list[str]
     asset_ids: list[str]
-    entries: list[list[float | None]]
+    entries: list[list[list[float | None]]]

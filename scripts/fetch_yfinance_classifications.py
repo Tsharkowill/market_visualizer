@@ -36,7 +36,7 @@ def discover_valid_tickers(lake_root: Path) -> list[tuple[str, str]]:
     """Return sorted ``(asset_id, symbol)`` pairs for valid lake tickers."""
     result = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=lake_root, force_refresh=True)
     pairs = [
-        (asset_id, info.symbol)
+        (asset_id, info.provider_symbol)
         for asset_id, info in result.assets.items()
         if info.status == TickerStatus.VALID
     ]
@@ -105,9 +105,11 @@ def fetch_all(
     total = len(pairs)
 
     for idx, (asset_id, symbol) in enumerate(pairs, start=1):
-        if asset_id in metadata_by_asset:
+        existing_entry = metadata_by_asset.get(asset_id)
+        if existing_entry is not None and not existing_entry.get("error"):
             continue
 
+        did_fetch = False
         try:
             info = yf.Ticker(symbol).info or {}
             metadata_by_asset[asset_id] = {
@@ -118,6 +120,7 @@ def fetch_all(
                 "industry": info.get("industry"),
             }
             fetched += 1
+            did_fetch = True
         except Exception as exc:  # noqa: BLE001
             metadata_by_asset[asset_id] = {
                 "symbol": symbol,
@@ -129,7 +132,7 @@ def fetch_all(
             }
             errors += 1
 
-        if fetched > 0 and fetched % 50 == 0:
+        if did_fetch and fetched % 50 == 0:
             _write_json(metadata_out, metadata_by_asset)
             _write_json(classifications_out, build_classification_records(metadata_by_asset))
             print(f"[{idx}/{total}] checkpoint saved (fetched={fetched}, errors={errors})")

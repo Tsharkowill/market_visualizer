@@ -452,18 +452,23 @@ class TestCompareAssets:
         closes: list[float],
         currency: str | None = "USD",
         exchange: str = "NYSE",
+        asset_id: str = "yfinance:TEST",
     ) -> ComparisonSeries:
-        return _make_comparison_series(dates, closes, currency=currency, exchange=exchange)
+        return _make_comparison_series(
+            dates, closes, asset_id=asset_id, currency=currency, exchange=exchange
+        )
 
     def test_compare_two_usd_assets(self) -> None:
         """Compare two USD assets — no currency warnings."""
         s1 = self._make_series(
             [f"2024-01-{i + 1:02d}" for i in range(10)],
             [100.0, 101.0, 102.0, 103.0, 101.0, 100.0, 99.0, 101.0, 103.0, 105.0],
+            asset_id="yfinance:AAPL",
         )
         s2 = self._make_series(
             [f"2024-01-{i + 1:02d}" for i in range(10)],
             [200.0, 201.0, 202.0, 203.0, 201.0, 200.0, 199.0, 201.0, 203.0, 205.0],
+            asset_id="yfinance:MSFT",
         )
         result = compare_assets(
             series=[s1, s2],
@@ -483,12 +488,14 @@ class TestCompareAssets:
             [100.0, 101.0, 102.0, 103.0, 101.0, 100.0, 99.0, 101.0, 103.0, 105.0],
             currency="USD",
             exchange="NYSE",
+            asset_id="yfinance:AAPL",
         )
         s_cad = self._make_series(
             [f"2024-01-{i + 1:02d}" for i in range(10)],
             [135.0, 136.0, 137.0, 138.0, 136.0, 135.0, 134.0, 136.0, 138.0, 140.0],
             currency="CAD",
             exchange="TSX",
+            asset_id="yfinance:RY.TO",
         )
         result = compare_assets(
             series=[s_usd, s_cad],
@@ -507,11 +514,13 @@ class TestCompareAssets:
             [f"2024-01-{i + 1:02d}" for i in range(10)],
             [100.0, 101.0, 102.0, 103.0, 101.0, 100.0, 99.0, 101.0, 103.0, 105.0],
             currency="USD",
+            asset_id="yfinance:AAPL",
         )
         s_unknown = self._make_series(
             [f"2024-01-{i + 1:02d}" for i in range(10)],
             [50.0, 51.0, 52.0, 53.0, 51.0, 50.0, 49.0, 51.0, 53.0, 55.0],
             currency=None,
+            asset_id="yfinance:UNK",
         )
         result = compare_assets(
             series=[s_usd, s_unknown],
@@ -528,10 +537,12 @@ class TestCompareAssets:
         s1 = self._make_series(
             ["2024-01-01", "2024-01-02", "2024-01-03"],
             [100.0, 101.0, 102.0],
+            asset_id="yfinance:AAPL",
         )
         s2 = self._make_series(
             ["2024-02-01", "2024-02-02", "2024-02-03"],
             [200.0, 201.0, 202.0],
+            asset_id="yfinance:MSFT",
         )
         result = compare_assets(
             series=[s1, s2],
@@ -584,10 +595,12 @@ class TestCompareAssets:
         s1 = self._make_series(
             [f"2024-01-{i + 1:02d}" for i in range(20)],
             [100.0 + i for i in range(20)],
+            asset_id="yfinance:AAPL",
         )
         s2 = self._make_series(
             [f"2024-01-{i + 1:02d}" for i in range(20)],
             [200.0 + i for i in range(20)],
+            asset_id="yfinance:MSFT",
         )
         result = compare_assets(
             series=[s1, s2],
@@ -599,6 +612,7 @@ class TestCompareAssets:
         )
         assert result.rolling_correlation is not None
         assert len(result.rolling_correlation.dates) == 20
+        assert result.rolling_correlation.dates[0] == "2024-01-01"
 
     def test_compare_preserves_metadata(self) -> None:
         """compare_assets preserves per-series currency, exchange, snapshot_date."""
@@ -633,10 +647,12 @@ class TestCompareAssets:
         s1 = self._make_series(
             [f"2024-01-{i + 1:02d}" for i in range(10)],
             [100.0 + i for i in range(10)],
+            asset_id="yfinance:AAPL",
         )
         s2 = self._make_series(
             [d for d in [f"2024-01-{i + 1:02d}" for i in range(10)] if d != "2024-01-03"],
             [100.0 + i for i in range(9)],
+            asset_id="yfinance:MSFT",
         )
         result = compare_assets(
             series=[s1, s2],
@@ -662,18 +678,21 @@ class TestPartialOverlapWarning:
         self,
         dates: list[str],
         closes: list[float],
+        asset_id: str = "yfinance:TEST",
     ) -> ComparisonSeries:
-        return _make_comparison_series(dates, closes)
+        return _make_comparison_series(dates, closes, asset_id=asset_id)
 
     def test_partial_overlap_start(self) -> None:
         """When common dates start after requested start_date → PARTIAL_DATE_OVERLAP."""
         s1 = self._make_series(
             ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"],
             [100.0, 101.0, 102.0, 103.0, 104.0],
+            asset_id="yfinance:AAPL",
         )
         s2 = self._make_series(
             ["2024-01-03", "2024-01-04", "2024-01-05", "2024-01-06", "2024-01-07"],
             [200.0, 201.0, 202.0, 203.0, 204.0],
+            asset_id="yfinance:MSFT",
         )
         result = compare_assets(
             series=[s1, s2],
@@ -740,15 +759,10 @@ class TestRowBounds:
 
     def test_within_bounds(self) -> None:
         """Two 500-date series should work fine (well within 20000 limit)."""
-        # Generate 500 unique dates using a simple approach: YYYY-MM-DD format
-        dates = [f"2024-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}" for i in range(500)]
-        # Filter to valid months (1-12)
-        valid_dates = [d for d in dates if int(d[5:7]) <= 12]
-        # If we still need more, pad with unique dates
-        if len(valid_dates) < 500:
-            extra = 500 - len(valid_dates)
-            for i in range(extra):
-                valid_dates.append(f"2025-01-{i + 1:02d}")
+        from datetime import date, timedelta
+
+        start = date(2024, 1, 1)
+        valid_dates = [(start + timedelta(days=i)).isoformat() for i in range(500)]
         closes = [100.0 + i for i in range(len(valid_dates))]
         s1 = _make_comparison_series(valid_dates, closes, asset_id="yfinance:A", currency="USD")
         closes2 = [200.0 + i for i in range(len(valid_dates))]

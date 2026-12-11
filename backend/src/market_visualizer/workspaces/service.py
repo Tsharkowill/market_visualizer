@@ -1,7 +1,7 @@
 """Application service for workspace/visualization configuration CRUD (MV-017).
 
 Provides CRUD operations via SQLite — importable directly from scripts,
-no FastAPI dependency.
+no FastAPI dependency. Validates schema_version == 1 on both write and read.
 """
 
 from __future__ import annotations
@@ -10,15 +10,20 @@ import json
 import sqlite3
 import uuid
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
 
 from market_visualizer.workspaces.models import (
     validate_visualization_config,
     validate_workspace_layout,
 )
 
-if TYPE_CHECKING:
-    pass
+
+class InvalidConfigError(ValueError):
+    """Raised when a stored visualization config or workspace layout fails read validation."""
+
+
+class ResourceInUseError(ValueError):
+    """Raised when attempting to delete a visualization config still referenced by workspaces."""
+
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -31,8 +36,66 @@ def _now_iso() -> str:
 
 
 def _generate_id() -> str:
-    """Generate a deterministic UUID-based ID string."""
+    """Generate a UUID-based ID string."""
     return f"mv_{uuid.uuid4().hex[:12]}"
+
+
+def _deserialize_and_validate_viz_row(row: tuple) -> dict:
+    """Deserialize and validate a visualization_configs row on read."""
+    viz_id, title, kind, schema_version, config_json, created_at, updated_at = row
+    if schema_version != 1:
+        raise InvalidConfigError(
+            f"Visualization config '{viz_id}' has unsupported schema_version: {schema_version}."
+        )
+    try:
+        raw_config = json.loads(config_json)
+    except json.JSONDecodeError as exc:
+        raise InvalidConfigError(
+            f"Visualization config '{viz_id}' contains malformed JSON."
+        ) from exc
+    try:
+        validated = validate_visualization_config(raw_config)
+    except ValueError as exc:
+        raise InvalidConfigError(
+            f"Visualization config '{viz_id}' failed validation: {exc}"
+        ) from exc
+
+    return {
+        "id": viz_id,
+        "title": title,
+        "kind": validated.kind,
+        "schema_version": 1,
+        "config": validated.model_dump(mode="json"),
+        "created_at": created_at,
+        "updated_at": updated_at,
+    }
+
+
+def _deserialize_and_validate_workspace_row(row: tuple) -> dict:
+    """Deserialize and validate a workspaces row on read."""
+    ws_id, name, description, schema_version, layout_json, created_at, updated_at = row
+    if schema_version != 1:
+        raise InvalidConfigError(
+            f"Workspace '{ws_id}' has unsupported schema_version: {schema_version}."
+        )
+    try:
+        raw_layout = json.loads(layout_json)
+    except json.JSONDecodeError as exc:
+        raise InvalidConfigError(f"Workspace '{ws_id}' contains malformed layout JSON.") from exc
+    try:
+        validated_layout = validate_workspace_layout(raw_layout)
+    except ValueError as exc:
+        raise InvalidConfigError(f"Workspace '{ws_id}' layout failed validation: {exc}") from exc
+
+    return {
+        "id": ws_id,
+        "name": name,
+        "description": description,
+        "schema_version": 1,
+        "layout": validated_layout.model_dump(mode="json"),
+        "created_at": created_at,
+        "updated_at": updated_at,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -45,23 +108,11 @@ def create_visualization_config(
     title: str,
     config_dict: dict,
 ) -> dict:
-    """Create a new visualization config, validating the config dict.
-
-    Args:
-        conn: SQLite connection (transactions enabled).
-        title: Human-readable title.
-        config_dict: Dict to validate and serialize as JSON.
-
-    Returns:
-        Dict representation of the created config.
-
-    Raises:
-        ValueError: On invalid config or title.
-    """
+    """Create a new visualization config, validating the config dict."""
     if not title or not title.strip():
         raise ValueError("Title is required.")
 
-    # Validate config shape and schema_version
+    cleaned_title = title.strip()
     validated = validate_visualization_config(config_dict)
     config_json = validated.model_dump_json()
 
@@ -74,23 +125,23 @@ def create_visualization_config(
             (id, title, kind, schema_version, config_json, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (viz_id, title, validated.kind, 1, config_json, now, now),
+        (viz_id, cleaned_title, validated.kind, 1, config_json, now, now),
     )
     conn.commit()
 
     return {
         "id": viz_id,
-        "title": title,
+        "title": cleaned_title,
         "kind": validated.kind,
         "schema_version": 1,
-        "config": config_dict,
+        "config": validated.model_dump(mode="json"),
         "created_at": now,
         "updated_at": now,
     }
 
 
 def get_visualization_config(conn: sqlite3.Connection, viz_id: str) -> dict | None:
-    """Look up a visualization config by id."""
+    """Look up and validate a visualization config by id."""
     row = conn.execute(
         """
         SELECT id, title, kind, schema_version, config_json, created_at, updated_at
@@ -102,15 +153,7 @@ def get_visualization_config(conn: sqlite3.Connection, viz_id: str) -> dict | No
     if row is None:
         return None
 
-    return {
-        "id": row[0],
-        "title": row[1],
-        "kind": row[2],
-        "schema_version": row[3],
-        "config": json.loads(row[4]),
-        "created_at": row[5],
-        "updated_at": row[6],
-    }
+    return _deserialize_and_validate_viz_row(row)
 
 
 def list_visualization_configs(
@@ -118,7 +161,7 @@ def list_visualization_configs(
     limit: int = 100,
     offset: int = 0,
 ) -> dict:
-    """List all visualization configs with pagination."""
+    """List all visualization configs with pagination (validated on read)."""
     total = conn.execute("SELECT COUNT(*) FROM visualization_configs").fetchone()[0]
     rows = conn.execute(
         """
@@ -131,18 +174,7 @@ def list_visualization_configs(
     ).fetchall()
 
     return {
-        "visualization_configs": [
-            {
-                "id": r[0],
-                "title": r[1],
-                "kind": r[2],
-                "schema_version": r[3],
-                "config": json.loads(r[4]),
-                "created_at": r[5],
-                "updated_at": r[6],
-            }
-            for r in rows
-        ],
+        "visualization_configs": [_deserialize_and_validate_viz_row(r) for r in rows],
         "pagination": {
             "total": total,
             "limit": limit,
@@ -170,7 +202,10 @@ def update_visualization_config(
     if existing is None:
         return None
 
-    new_title = title if title is not None else existing[1]
+    if title is not None and not title.strip():
+        raise ValueError("Title cannot be empty or whitespace.")
+
+    new_title = title.strip() if title is not None else existing[1]
     now = _now_iso()
 
     if config_dict is not None:
@@ -194,11 +229,32 @@ def update_visualization_config(
     return get_visualization_config(conn, viz_id)
 
 
+def _find_workspaces_referencing_viz(conn: sqlite3.Connection, viz_id: str) -> list[str]:
+    """Return IDs of workspaces whose layout panels reference *viz_id*."""
+    referencing: list[str] = []
+    rows = conn.execute("SELECT id, layout_json FROM workspaces").fetchall()
+    for ws_id, layout_json in rows:
+        try:
+            layout = json.loads(layout_json)
+        except json.JSONDecodeError:
+            continue
+        panels = layout.get("panels", []) if isinstance(layout, dict) else []
+        if any(isinstance(p, dict) and p.get("visualization_id") == viz_id for p in panels):
+            referencing.append(ws_id)
+    return referencing
+
+
 def delete_visualization_config(conn: sqlite3.Connection, viz_id: str) -> bool:
-    """Delete a visualization config."""
+    """Delete a visualization config if it is not referenced by any workspace."""
     row = conn.execute("SELECT id FROM visualization_configs WHERE id = ?", (viz_id,)).fetchone()
     if row is None:
         return False
+
+    referencing = _find_workspaces_referencing_viz(conn, viz_id)
+    if referencing:
+        raise ResourceInUseError(
+            f"Visualization config '{viz_id}' is still referenced by workspace(s): {referencing}."
+        )
 
     conn.execute("DELETE FROM visualization_configs WHERE id = ?", (viz_id,))
     conn.commit()
@@ -234,58 +290,51 @@ def create_workspace(
     description: str | None,
     layout_dict: dict,
 ) -> dict:
-    """Create a new workspace.
-
-    Validates layout shape, schema_version, and that all panel
-    visualization_ids reference existing visualization_configs.
-
-    Returns:
-        Dict representation of the created workspace.
-
-    Raises:
-        ValueError: On invalid layout, schema_version, or broken references.
-    """
+    """Create a new workspace inside a transaction."""
     if not name or not name.strip():
         raise ValueError("Workspace name is required.")
 
-    # Validate layout
+    cleaned_name = name.strip()
     validated_layout = validate_workspace_layout(layout_dict)
-
-    # Check panels reference existing visualization configs
-    broken_refs = _validate_panels_reference_viz(
-        conn,
-        [p.model_dump() for p in validated_layout.panels],
-    )
-    if broken_refs:
-        raise ValueError(f"Visualization IDs not found in visualization_configs: {broken_refs}")
 
     now = _now_iso()
     ws_id = _generate_id()
     layout_json = validated_layout.model_dump_json()
 
-    conn.execute(
-        """
-        INSERT INTO workspaces
-            (id, name, description, schema_version, layout_json, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-        (ws_id, name, description, 1, layout_json, now, now),
-    )
-    conn.commit()
+    try:
+        broken_refs = _validate_panels_reference_viz(
+            conn,
+            [p.model_dump() for p in validated_layout.panels],
+        )
+        if broken_refs:
+            raise ValueError(f"Visualization IDs not found in visualization_configs: {broken_refs}")
+
+        conn.execute(
+            """
+            INSERT INTO workspaces
+                (id, name, description, schema_version, layout_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (ws_id, cleaned_name, description, 1, layout_json, now, now),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
     return {
         "id": ws_id,
-        "name": name,
+        "name": cleaned_name,
         "description": description,
         "schema_version": 1,
-        "layout": validated_layout.model_dump(),
+        "layout": validated_layout.model_dump(mode="json"),
         "created_at": now,
         "updated_at": now,
     }
 
 
 def get_workspace(conn: sqlite3.Connection, ws_id: str) -> dict | None:
-    """Look up a workspace by id."""
+    """Look up and validate a workspace by id."""
     row = conn.execute(
         """
         SELECT id, name, description, schema_version, layout_json, created_at, updated_at
@@ -297,15 +346,7 @@ def get_workspace(conn: sqlite3.Connection, ws_id: str) -> dict | None:
     if row is None:
         return None
 
-    return {
-        "id": row[0],
-        "name": row[1],
-        "description": row[2],
-        "schema_version": row[3],
-        "layout": json.loads(row[4]),
-        "created_at": row[5],
-        "updated_at": row[6],
-    }
+    return _deserialize_and_validate_workspace_row(row)
 
 
 def list_workspaces(
@@ -313,7 +354,7 @@ def list_workspaces(
     limit: int = 100,
     offset: int = 0,
 ) -> dict:
-    """List all workspaces with pagination."""
+    """List all workspaces with pagination (validated on read)."""
     total = conn.execute("SELECT COUNT(*) FROM workspaces").fetchone()[0]
     rows = conn.execute(
         """
@@ -326,18 +367,7 @@ def list_workspaces(
     ).fetchall()
 
     return {
-        "workspaces": [
-            {
-                "id": r[0],
-                "name": r[1],
-                "description": r[2],
-                "schema_version": r[3],
-                "layout": json.loads(r[4]),
-                "created_at": r[5],
-                "updated_at": r[6],
-            }
-            for r in rows
-        ],
+        "workspaces": [_deserialize_and_validate_workspace_row(r) for r in rows],
         "pagination": {
             "total": total,
             "limit": limit,
@@ -354,7 +384,7 @@ def update_workspace(
     description: str | None = None,
     layout_dict: dict | None = None,
 ) -> dict | None:
-    """Update an existing workspace."""
+    """Update an existing workspace inside a transaction."""
     existing = conn.execute(
         """
         SELECT id, name, description, schema_version, layout_json, created_at, updated_at
@@ -366,32 +396,40 @@ def update_workspace(
     if existing is None:
         return None
 
-    new_name = name if name is not None else existing[1]
+    if name is not None and not name.strip():
+        raise ValueError("Workspace name cannot be empty or whitespace.")
+
+    new_name = name.strip() if name is not None else existing[1]
     new_description = description if description is not None else existing[2]
     now = _now_iso()
 
-    if layout_dict is not None:
-        validated_layout = validate_workspace_layout(layout_dict)
-        # Check panels reference existing visualization configs
-        broken_refs = _validate_panels_reference_viz(
-            conn,
-            [p.model_dump() for p in validated_layout.panels],
-        )
-        if broken_refs:
-            raise ValueError(f"Visualization IDs not found in visualization_configs: {broken_refs}")
-        layout_json = validated_layout.model_dump_json()
-    else:
-        layout_json = existing[4]
+    try:
+        if layout_dict is not None:
+            validated_layout = validate_workspace_layout(layout_dict)
+            broken_refs = _validate_panels_reference_viz(
+                conn,
+                [p.model_dump() for p in validated_layout.panels],
+            )
+            if broken_refs:
+                raise ValueError(
+                    f"Visualization IDs not found in visualization_configs: {broken_refs}"
+                )
+            layout_json = validated_layout.model_dump_json()
+        else:
+            layout_json = existing[4]
 
-    conn.execute(
-        """
-        UPDATE workspaces
-        SET name = ?, description = ?, layout_json = ?, updated_at = ?
-        WHERE id = ?
-        """,
-        (new_name, new_description, layout_json, now, ws_id),
-    )
-    conn.commit()
+        conn.execute(
+            """
+            UPDATE workspaces
+            SET name = ?, description = ?, layout_json = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (new_name, new_description, layout_json, now, ws_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
     return get_workspace(conn, ws_id)
 

@@ -79,17 +79,15 @@ def compare_assets_service(
             )
         )
 
+    # Parse enums strictly (raises ValueError on invalid values)
+    alignment_enum = ComparisonAlignment(alignment)
+    normalization_enum = Normalization(normalization)
+
     # Run the comparison engine
     result = compare_assets(
         series=comp_series_list,
-        alignment=ComparisonAlignment.INNER
-        if alignment == "inner"
-        else ComparisonAlignment.OUTER_NULL,
-        normalization=Normalization.BASE_100
-        if normalization == "base_100"
-        else Normalization.CUMULATIVE_RETURN
-        if normalization == "cumulative_return"
-        else Normalization.RAW,
+        alignment=alignment_enum,
+        normalization=normalization_enum,
         start_date=start_date,
         end_date=end_date,
         rolling_correlation_window=rolling_correlation_window,

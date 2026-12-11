@@ -5,6 +5,8 @@ Pure-Python, no FastAPI dependency.
 
 from __future__ import annotations
 
+import math
+
 from market_visualizer.analytics.comparisons.models import (
     AlignmentResult,
     ComparisonAlignment,
@@ -12,6 +14,8 @@ from market_visualizer.analytics.comparisons.models import (
     ComparisonWarning,
     WarningCode,
 )
+
+MAX_ALIGNED_DATES = 20_000
 
 
 def align_series(
@@ -33,12 +37,25 @@ def align_series(
     """
     if len(series) < 2:
         raise ValueError("Alignment requires at least 2 series.")
+    if start_date is not None and end_date is not None and start_date > end_date:
+        raise ValueError(f"start_date ({start_date}) must not be after end_date ({end_date}).")
 
-    # 1. Extract date → close mapping for each series, optionally filtered by range
+    # 1. Extract date → close mapping for each series, validating order/finiteness
     series_maps: list[dict[str, float]] = []
     for s in series:
         m: dict[str, float] = {}
+        prev_date: str | None = None
         for obs in s.series:
+            if obs.close is not None and not math.isfinite(obs.close):
+                raise ValueError(
+                    f"Series '{s.asset_id}' contains non-finite close price on {obs.trading_date}."
+                )
+            if prev_date is not None and obs.trading_date <= prev_date:
+                raise ValueError(
+                    f"Series '{s.asset_id}' must be sorted ascending with unique trading dates "
+                    f"(found '{prev_date}' followed by '{obs.trading_date}')."
+                )
+            prev_date = obs.trading_date
             if start_date is not None and obs.trading_date < start_date:
                 continue
             if end_date is not None and obs.trading_date > end_date:
@@ -105,25 +122,29 @@ def align_series(
         excluded_count = 0
         warnings = []
 
-    # 3. Sort aligned dates
+    # 3. Sort aligned dates and enforce row cap
     trading_dates = sorted(aligned_dates_set)
+    if len(trading_dates) > MAX_ALIGNED_DATES:
+        raise ValueError(
+            f"Aligned series exceeds maximum of {MAX_ALIGNED_DATES} dates "
+            f"(got {len(trading_dates)}). Narrow start_date/end_date."
+        )
 
     # 4. Build aligned value lists
     series_data: list[list[float | None]] = []
-    for i, m in enumerate(series_maps):
+    for m in series_maps:
         aligned_vals: list[float | None] = []
         for d in trading_dates:
             if d in m:
                 val = m[d]
-                # Clamp to non-negative (price can't be negative, but handle gracefully)
-                aligned_vals.append(max(val, 0.0) if val is not None else None)
+                aligned_vals.append(val if (val is not None and math.isfinite(val)) else None)
             else:
                 aligned_vals.append(None)
         series_data.append(aligned_vals)
 
-    # 5. Check partial overlap
-    if start_date is not None and trading_dates:
-        if trading_dates[0] > start_date:
+    # 5. Check partial overlap (independently for start_date and end_date)
+    if trading_dates:
+        if start_date is not None and trading_dates[0] > start_date:
             warnings.append(
                 ComparisonWarning(
                     code=WarningCode.PARTIAL_DATE_OVERLAP,
@@ -134,7 +155,7 @@ def align_series(
                     details={"actual_start": trading_dates[0], "requested_start": start_date},
                 )
             )
-        if trading_dates[-1] < end_date:
+        if end_date is not None and trading_dates[-1] < end_date:
             warnings.append(
                 ComparisonWarning(
                     code=WarningCode.PARTIAL_DATE_OVERLAP,

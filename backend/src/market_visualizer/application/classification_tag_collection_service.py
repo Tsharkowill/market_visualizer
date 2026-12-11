@@ -6,6 +6,7 @@ importable directly from scripts, no FastAPI dependency.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
@@ -20,6 +21,25 @@ from market_visualizer.assets.classification_tag_collection_models import (
 if TYPE_CHECKING:
     pass
 
+
+class ResourceNotFoundError(ValueError):
+    """Raised when a referenced asset, tag, or collection does not exist."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class ResourceConflictError(ValueError):
+    """Raised when creating or updating a resource violates uniqueness."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -31,8 +51,17 @@ def _now_iso() -> str:
 
 
 def _slugify(name: str) -> str:
-    """Normalize a tag name to a URL-safe slug."""
-    return name.lower().strip().replace(" ", "-")
+    """Normalize a tag or collection name to a URL-safe lowercase slug."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+    if not slug:
+        raise ValueError("Name must contain at least one alphanumeric character.")
+    return slug
+
+
+def _asset_exists(conn: sqlite3.Connection, asset_id: str) -> bool:
+    """Return True if *asset_id* exists in the canonical assets table."""
+    row = conn.execute("SELECT 1 FROM assets WHERE id = ?", (asset_id,)).fetchone()
+    return row is not None
 
 
 # ---------------------------------------------------------------------------
@@ -149,42 +178,38 @@ def get_all_provider_classifications(
 
 
 def create_tag(conn: sqlite3.Connection, name: str, description: str | None = None) -> Tag:
-    """Create a new tag with a normalized slug.
-
-    Raises ValueError if a tag with the same name already exists.
-    """
-    slug = _slugify(name)
+    """Create a new tag with a normalized slug (idempotent on existing slug)."""
+    cleaned_name = name.strip()
+    slug = _slugify(cleaned_name)
     now = _now_iso()
     tag_id = slug  # use slug as ID
 
-    existing = conn.execute("SELECT id FROM tags WHERE slug = ?", (slug,)).fetchone()
-    if existing is not None:
-        existing_tag = conn.execute(
-            "SELECT id, name, slug, description, created_at, updated_at FROM tags WHERE slug = ?",
-            (slug,),
-        ).fetchone()
-        if existing_tag:
-            return Tag(
-                id=existing_tag[0],
-                name=existing_tag[1],
-                slug=existing_tag[2],
-                description=existing_tag[3],
-                created_at=existing_tag[4],
-                updated_at=existing_tag[5],
-            )
+    existing_tag = conn.execute(
+        "SELECT id, name, slug, description, created_at, updated_at FROM tags WHERE slug = ?",
+        (slug,),
+    ).fetchone()
+    if existing_tag is not None:
+        return Tag(
+            id=existing_tag[0],
+            name=existing_tag[1],
+            slug=existing_tag[2],
+            description=existing_tag[3],
+            created_at=existing_tag[4],
+            updated_at=existing_tag[5],
+        )
 
     conn.execute(
         """
         INSERT INTO tags (id, name, slug, description, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (tag_id, name, slug, description, now, now),
+        (tag_id, cleaned_name, slug, description, now, now),
     )
     conn.commit()
 
     return Tag(
         id=tag_id,
-        name=name,
+        name=cleaned_name,
         slug=slug,
         description=description,
         created_at=now,
@@ -253,15 +278,30 @@ def update_tag(
     if existing is None:
         return None
 
-    new_name = name if name is not None else existing[1]
+    new_name = name.strip() if name is not None else existing[1]
+    new_slug = _slugify(new_name) if name is not None else existing[2]
     new_description = description if description is not None else existing[3]
     now = _now_iso()
 
-    conn.execute(
-        "UPDATE tags SET name = ?, description = ?, updated_at = ? WHERE id = ?",
-        (new_name, new_description, now, tag_id),
-    )
-    conn.commit()
+    if name is not None:
+        conflict = conn.execute(
+            "SELECT id FROM tags WHERE (slug = ? OR name = ?) AND id != ?",
+            (new_slug, new_name, tag_id),
+        ).fetchone()
+        if conflict is not None:
+            raise ResourceConflictError("TAG_ALREADY_EXISTS", f"Tag '{new_name}' already exists.")
+
+    try:
+        conn.execute(
+            "UPDATE tags SET name = ?, slug = ?, description = ?, updated_at = ? WHERE id = ?",
+            (new_name, new_slug, new_description, now, tag_id),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        raise ResourceConflictError(
+            "TAG_ALREADY_EXISTS", f"Tag '{new_name}' already exists."
+        ) from exc
 
     return get_tag(conn, tag_id)
 
@@ -285,12 +325,23 @@ def assign_tag_to_asset(conn: sqlite3.Connection, asset_id: str, tag_id: str) ->
     # Verify tag exists
     tag = get_tag(conn, tag_id)
     if tag is None:
-        raise ValueError(f"Tag '{tag_id}' not found.")
+        raise ResourceNotFoundError("TAG_NOT_FOUND", f"Tag '{tag_id}' not found.")
+
+    # Verify asset exists
+    if not _asset_exists(conn, asset_id):
+        raise ResourceNotFoundError("ASSET_NOT_FOUND", f"Asset '{asset_id}' not found.")
+
+    existing = conn.execute(
+        "SELECT created_at FROM asset_tags WHERE asset_id = ? AND tag_id = ?",
+        (asset_id, tag_id),
+    ).fetchone()
+    if existing is not None:
+        return AssetTagAssignment(asset_id=asset_id, tag_id=tag_id, created_at=existing[0])
 
     now = _now_iso()
     conn.execute(
         """
-        INSERT OR IGNORE INTO asset_tags (asset_id, tag_id, created_at)
+        INSERT INTO asset_tags (asset_id, tag_id, created_at)
         VALUES (?, ?, ?)
         """,
         (asset_id, tag_id, now),
@@ -346,28 +397,38 @@ def create_collection(
     description: str | None = None,
 ) -> dict:
     """Create a new collection."""
+    cleaned_name = name.strip()
+    coll_id = _slugify(cleaned_name)
     now = _now_iso()
-    coll_id = name.lower().strip().replace(" ", "-")
 
-    existing = conn.execute("SELECT id FROM collections WHERE id = ?", (coll_id,)).fetchone()
+    existing = conn.execute(
+        "SELECT id FROM collections WHERE id = ? OR LOWER(name) = LOWER(?)",
+        (coll_id, cleaned_name),
+    ).fetchone()
     if existing is not None:
-        name_exists = conn.execute("SELECT id FROM collections WHERE name = ?", (name,)).fetchone()
-        if name_exists:
-            raise ValueError(f"Collection '{name}' already exists.")
+        raise ResourceConflictError(
+            "COLLECTION_ALREADY_EXISTS", f"Collection '{cleaned_name}' already exists."
+        )
 
-    conn.execute(
-        """
-        INSERT INTO collections (id, name, description, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?)
-        """,
-        (coll_id, name, description, now, now),
-    )
-    conn.commit()
+    try:
+        conn.execute(
+            """
+            INSERT INTO collections (id, name, description, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (coll_id, cleaned_name, description, now, now),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        raise ResourceConflictError(
+            "COLLECTION_ALREADY_EXISTS", f"Collection '{cleaned_name}' already exists."
+        ) from exc
 
     return {
         "collection": {
             "id": coll_id,
-            "name": name,
+            "name": cleaned_name,
             "description": description,
             "created_at": now,
             "updated_at": now,
@@ -464,15 +525,32 @@ def update_collection(
     if existing is None:
         return None
 
-    new_name = name if name is not None else existing[1]
+    new_name = name.strip() if name is not None else existing[1]
+    if name is not None:
+        _slugify(new_name)  # validate non-empty alphanumeric name
+        conflict = conn.execute(
+            "SELECT id FROM collections WHERE LOWER(name) = LOWER(?) AND id != ?",
+            (new_name, collection_id),
+        ).fetchone()
+        if conflict is not None:
+            raise ResourceConflictError(
+                "COLLECTION_ALREADY_EXISTS", f"Collection '{new_name}' already exists."
+            )
+
     new_description = description if description is not None else existing[2]
     now = _now_iso()
 
-    conn.execute(
-        "UPDATE collections SET name = ?, description = ?, updated_at = ? WHERE id = ?",
-        (new_name, new_description, now, collection_id),
-    )
-    conn.commit()
+    try:
+        conn.execute(
+            "UPDATE collections SET name = ?, description = ?, updated_at = ? WHERE id = ?",
+            (new_name, new_description, now, collection_id),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError as exc:
+        conn.rollback()
+        raise ResourceConflictError(
+            "COLLECTION_ALREADY_EXISTS", f"Collection '{new_name}' already exists."
+        ) from exc
 
     return get_collection(conn, collection_id)
 
@@ -501,39 +579,49 @@ def add_asset_to_collection(
     # Verify collection exists
     collection = get_collection(conn, collection_id)
     if collection is None:
-        raise ValueError(f"Collection '{collection_id}' not found.")
+        raise ResourceNotFoundError(
+            "COLLECTION_NOT_FOUND", f"Collection '{collection_id}' not found."
+        )
+
+    # Verify asset exists
+    if not _asset_exists(conn, asset_id):
+        raise ResourceNotFoundError("ASSET_NOT_FOUND", f"Asset '{asset_id}' not found.")
 
     now = _now_iso()
 
-    if position is not None:
-        # Reorder existing items above the insertion point
+    try:
+        if position is not None:
+            # Reorder existing items at or after the insertion point (excluding this asset)
+            conn.execute(
+                """
+                UPDATE collection_items
+                SET position = position + 1
+                WHERE collection_id = ? AND position >= ? AND asset_id != ?
+                """,
+                (collection_id, position, asset_id),
+            )
+        else:
+            # Find the max position and append
+            max_pos = conn.execute(
+                "SELECT COALESCE(MAX(position), -1) FROM collection_items WHERE collection_id = ?",
+                (collection_id,),
+            ).fetchone()[0]
+            position = max_pos + 1
+
         conn.execute(
             """
-            UPDATE collection_items
-            SET position = position + 1
-            WHERE collection_id = ? AND position >= ?
+            INSERT INTO collection_items (collection_id, asset_id, position, added_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(collection_id, asset_id) DO UPDATE SET
+                position = excluded.position,
+                added_at = excluded.added_at
             """,
-            (collection_id, position),
+            (collection_id, asset_id, position, now),
         )
-    else:
-        # Find the max position and append
-        max_pos = conn.execute(
-            "SELECT COALESCE(MAX(position), -1) FROM collection_items WHERE collection_id = ?",
-            (collection_id,),
-        ).fetchone()[0]
-        position = max_pos + 1
-
-    conn.execute(
-        """
-        INSERT INTO collection_items (collection_id, asset_id, position, added_at)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(collection_id, asset_id) DO UPDATE SET
-            position = excluded.position,
-            added_at = excluded.added_at
-        """,
-        (collection_id, asset_id, position, now),
-    )
-    conn.commit()
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
     return {
         "collection_id": collection_id,
@@ -566,26 +654,28 @@ def reorder_collection(
     # Verify collection exists
     collection = get_collection(conn, collection_id)
     if collection is None:
-        raise ValueError(f"Collection '{collection_id}' not found.")
-
-    now = _now_iso()
-
-    # Begin a transaction
-    conn.execute("BEGIN")
-    try:
-        # Remove existing items and re-insert with new positions
-        conn.execute(
-            "DELETE FROM collection_items WHERE collection_id = ?",
-            (collection_id,),
+        raise ResourceNotFoundError(
+            "COLLECTION_NOT_FOUND", f"Collection '{collection_id}' not found."
         )
 
+    if len(asset_ids) != len(set(asset_ids)):
+        raise ValueError("Duplicate asset IDs in reorder request.")
+
+    existing_ids = {item["asset_id"] for item in collection["items"]}
+    if set(asset_ids) != existing_ids:
+        raise ValueError(
+            "Reorder asset_ids must match the exact set of assets currently in the collection."
+        )
+
+    try:
         for position, asset_id in enumerate(asset_ids):
             conn.execute(
                 """
-                INSERT INTO collection_items (collection_id, asset_id, position, added_at)
-                VALUES (?, ?, ?, ?)
+                UPDATE collection_items
+                SET position = ?
+                WHERE collection_id = ? AND asset_id = ?
                 """,
-                (collection_id, asset_id, position, now),
+                (position, collection_id, asset_id),
             )
         conn.commit()
     except Exception:

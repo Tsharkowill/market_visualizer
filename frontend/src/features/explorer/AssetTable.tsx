@@ -42,11 +42,12 @@ export function AssetTable({
                 data-testid="select-all-checkbox"
                 checked={assets.length > 0 && assets.every((a) => selectedAssets.has(a.asset_id))}
                 onChange={(e) => {
-                  if (e.target.checked) {
-                    assets.forEach((a) => onToggleSelection(a.asset_id))
-                  } else {
-                    assets.forEach((a) => onToggleSelection(a.asset_id))
-                  }
+                  const shouldSelect = e.target.checked
+                  assets.forEach((a) => {
+                    if (selectedAssets.has(a.asset_id) !== shouldSelect) {
+                      onToggleSelection(a.asset_id)
+                    }
+                  })
                 }}
                 style={{ cursor: 'pointer', width: 16, height: 16 }}
               />

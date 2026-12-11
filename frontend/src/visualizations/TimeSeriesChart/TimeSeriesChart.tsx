@@ -50,10 +50,10 @@ export function TimeSeriesChart({ data, width, height, onTooltipChange, overlays
   const svgRef = useRef<SVGSVGElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset tooltip when data changes
+  // Reset tooltip when data or overlays change
   useEffect(() => {
     onTooltipChange(null);
-  }, [data, onTooltipChange]);
+  }, [data, overlays, onTooltipChange]);
 
   // Build chart
   useEffect(() => {

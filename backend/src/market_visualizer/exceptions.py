@@ -5,11 +5,38 @@ from pydantic import BaseModel
 
 
 class ErrorDetails(BaseModel):
-    """Machine-readable error envelope."""
+    """Machine-readable error envelope payload."""
 
     code: str
     message: str
     details: dict | list | None = None
+
+
+class ErrorEnvelope(BaseModel):
+    """Standard /api/v1 error envelope."""
+
+    error: ErrorDetails
+
+
+def status_for_error(error: ErrorDetails) -> int:
+    """Map an application ErrorDetails code to an HTTP status code."""
+    code = error.code
+    if code in (
+        "ASSET_NOT_FOUND",
+        "DATASET_NOT_FOUND",
+        "NOT_FOUND",
+        "SNAPSHOT_RESOLUTION_ERROR",
+    ):
+        return 404
+    if code in ("BAD_REQUEST", "INVALID_ASSET_ID"):
+        return 400
+    if code in ("CONFLICT",):
+        return 409
+    if code in ("INVALID_DATE_RANGE", "VALIDATION_ERROR", "INVALID_CONFIG"):
+        return 422
+    if code in ("LAKE_UNAVAILABLE", "DATA_ACCESS_ERROR"):
+        return 503
+    return 500
 
 
 def raise_not_found(resource: str, identifier: str) -> None:

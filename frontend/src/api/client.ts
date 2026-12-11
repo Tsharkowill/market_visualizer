@@ -23,75 +23,54 @@ export type CollectionWithItems = components['schemas']['CollectionWithItems']
 export type CollectionItem = components['schemas']['CollectionItem']
 export type AssetTagListResponse = components['schemas']['AssetTagListResponse']
 
-// ── Workspace / Visualization Config types ─────────────────────────────────────
+// ── Workspace / Visualization Config types (generated from OpenAPI) ──────────
 
 export type Panel = components['schemas']['Panel']
 export type WorkspaceLayout = components['schemas']['WorkspaceLayout']
 export type WorkspaceUpdate = components['schemas']['WorkspaceUpdate']
+export type Workspace = components['schemas']['WorkspaceResponse']
+export type WorkspaceListResponse = components['schemas']['WorkspaceListResponse']
+export type VisualizationConfig = components['schemas']['VisualizationConfigResponse']
+export type VizConfigListResponse = components['schemas']['VisualizationConfigListResponse']
+export type ClassificationList = components['schemas']['ClassificationList']
+export type TagListResponse = components['schemas']['TagListResponse']
+export type CollectionListResponse = components['schemas']['CollectionListResponse']
+export type CollectionEnvelope = components['schemas']['CollectionEnvelope']
+export type CollectionItemAddedResponse = components['schemas']['CollectionItemAddedResponse']
 
-export interface Workspace {
-  id: string
-  name: string
-  description: string | null
-  schema_version: number
-  layout: WorkspaceLayout
-  created_at: string
-  updated_at: string
-}
+// ── Analytics / Indicator types (generated from OpenAPI) ─────────────────────
 
-export interface WorkspaceListResponse {
-  workspaces: Workspace[]
-  pagination: { total: number; limit: number; offset: number; has_more: boolean }
-}
-
-export interface VisualizationConfig {
-  id: string
-  title: string
-  kind: string
-  schema_version: number
-  config: Record<string, unknown>
-  created_at: string
-  updated_at: string
-}
-
-export interface VizConfigListResponse {
-  visualization_configs: VisualizationConfig[]
-  pagination: { total: number; limit: number; offset: number; has_more: boolean }
-}
-
-// ── Analytics / Indicator types ────────────────────────────────────────────────
-
-export interface IndicatorSpec {
-  type: 'sma' | 'ema'
-  window: number
-}
-
-export interface IndicatorOverlays {
-  [key: string]: Array<number | null>
-}
-
-export interface OHLCVIndicatorResponse extends OHLCVResponse {
-  overlays?: IndicatorOverlays
-}
+export type IndicatorSpec = components['schemas']['Overlay']
+export type OHLCVIndicatorResponse = components['schemas']['OHLCVIndicatorResponse']
+export type IndicatorOverlays = NonNullable<OHLCVIndicatorResponse['overlays']>
 export type AssetTagAssignment = components['schemas']['AssetTagAssignment']
 
 // ── Typed API helpers ────────────────────────────────────────────────────────
 
+async function throwApiError(response: Response): Promise<never> {
+  const ct = response.headers.get('content-type') || ''
+  if (ct.includes('application/json')) {
+    const body = (await response.json()) as {
+      error?: { code?: string; message?: string }
+    }
+    if (body.error?.code && body.error?.message) {
+      throw new Error(`[${body.error.code}] ${body.error.message}`)
+    }
+  }
+  throw new Error(`API error ${response.status}: ${response.statusText}`)
+}
+
 async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    // Try to extract the structured error envelope first
-    const ct = response.headers.get('content-type') || ''
-    if (ct.includes('application/json')) {
-      const body = (await response.json()) as {
-        error?: { code?: string; message?: string }
-      }
-      if (body.error?.code && body.error?.message) {
-        throw new Error(`[${body.error.code}] ${body.error.message}`)
-      }
-    }
-    throw new Error(`API error ${response.status}: ${response.statusText}`)
+    return throwApiError(response)
   }
   return response.json() as Promise<T>
+}
+
+async function assertOk(response: Response): Promise<void> {
+  if (!response.ok) {
+    await throwApiError(response)
+  }
 }
 
 // ── Dataset endpoints ────────────────────────────────────────────────────────
@@ -193,7 +172,8 @@ export async function fetchAssetsFiltered(params: {
 
 export async function fetchTags(): Promise<Tag[]> {
   const response = await fetch(`${API_BASE}/v1/tags`)
-  return parseResponse<Tag[]>(response)
+  const data = await parseResponse<TagListResponse>(response)
+  return data.tags
 }
 
 export async function fetchAssetTags(assetId: string): Promise<Tag[]> {
@@ -215,10 +195,7 @@ export async function deleteTag(tagId: string): Promise<void> {
   const response = await fetch(`${API_BASE}/v1/tags/${encodeURIComponent(tagId)}`, {
     method: 'DELETE',
   })
-  if (!response.ok) {
-    const body = await parseResponse<{ error: { code: string; message: string } }>(response)
-    throw new Error(`[${body.error.code}] ${body.error.message}`)
-  }
+  await assertOk(response)
 }
 
 export async function assignTagToAsset(assetId: string, tagId: string): Promise<AssetTagAssignment> {
@@ -238,10 +215,7 @@ export async function removeTagFromAsset(assetId: string, tagId: string): Promis
       method: 'DELETE',
     },
   )
-  if (!response.ok) {
-    const body = await parseResponse<{ error: { code: string; message: string } }>(response)
-    throw new Error(`[${body.error.code}] ${body.error.message}`)
-  }
+  await assertOk(response)
 }
 
 // ── Workspace endpoints ────────────────────────────────────────────────────────
@@ -293,10 +267,7 @@ export async function deleteWorkspace(wsId: string): Promise<void> {
   const response = await fetch(`${API_BASE}/v1/workspaces/${encodeURIComponent(wsId)}`, {
     method: 'DELETE',
   })
-  if (!response.ok) {
-    const body = await parseResponse<{ error: { code: string; message: string } }>(response)
-    throw new Error(`[${body.error.code}] ${body.error.message}`)
-  }
+  await assertOk(response)
 }
 
 // ── Visualization Config endpoints ─────────────────────────────────────────────
@@ -354,10 +325,7 @@ export async function deleteVizConfig(vizId: string): Promise<void> {
   const response = await fetch(`${API_BASE}/v1/visualization-configs/${encodeURIComponent(vizId)}`, {
     method: 'DELETE',
   })
-  if (!response.ok) {
-    const body = await parseResponse<{ error: { code: string; message: string } }>(response)
-    throw new Error(`[${body.error.code}] ${body.error.message}`)
-  }
+  await assertOk(response)
 }
 
 // ── Analytics / Indicators endpoints ───────────────────────────────────────────
@@ -393,7 +361,7 @@ export async function fetchClassifications(scheme?: string): Promise<ProviderCla
   if (scheme) searchParams.set('scheme', scheme)
   const qs = searchParams.toString()
   const response = await fetch(`${API_BASE}/v1/classifications${qs ? `?${qs}` : ''}`)
-  const data = await parseResponse<{ classifications: ProviderClassification[] }>(response)
+  const data = await parseResponse<ClassificationList>(response)
   return data.classifications
 }
 
@@ -401,7 +369,8 @@ export async function fetchClassifications(scheme?: string): Promise<ProviderCla
 
 export async function fetchCollections(): Promise<Collection[]> {
   const response = await fetch(`${API_BASE}/v1/collections`)
-  return parseResponse<Collection[]>(response)
+  const data = await parseResponse<CollectionListResponse>(response)
+  return data.collections
 }
 
 export async function fetchCollectionWithItems(collectionId: string): Promise<CollectionWithItems> {
@@ -418,22 +387,22 @@ export async function createCollection(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, description }),
   })
-  return parseResponse<Collection>(response)
+  const data = await parseResponse<CollectionEnvelope>(response)
+  return data.collection
 }
 
 export async function addAssetToCollection(
   collectionId: string,
   assetId: string,
-): Promise<CollectionItem> {
+): Promise<CollectionItemAddedResponse> {
+  const searchParams = new URLSearchParams({ asset_id: assetId })
   const response = await fetch(
-    `${API_BASE}/v1/collections/${encodeURIComponent(collectionId)}/items`,
+    `${API_BASE}/v1/collections/${encodeURIComponent(collectionId)}/items?${searchParams.toString()}`,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ asset_id: assetId }),
     },
   )
-  return parseResponse<CollectionItem>(response)
+  return parseResponse<CollectionItemAddedResponse>(response)
 }
 
 export async function removeAssetFromCollection(
@@ -446,8 +415,5 @@ export async function removeAssetFromCollection(
       method: 'DELETE',
     },
   )
-  if (!response.ok) {
-    const body = await parseResponse<{ error: { code: string; message: string } }>(response)
-    throw new Error(`[${body.error.code}] ${body.error.message}`)
-  }
+  await assertOk(response)
 }

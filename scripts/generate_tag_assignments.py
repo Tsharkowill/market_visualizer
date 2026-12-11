@@ -278,14 +278,18 @@ def main() -> None:
     valid_slugs = load_valid_slugs(args.taxonomy)
     metadata_by_asset: dict[str, dict[str, Any]] = {}
 
-    if args.metadata is not None and args.metadata.exists():
+    if args.metadata is not None:
+        if not args.metadata.exists():
+            raise SystemExit(f"Metadata file not found: {args.metadata}")
         metadata_by_asset = json.loads(args.metadata.read_text(encoding="utf-8"))
-    elif args.lake is not None:
+
+    if args.lake is not None:
         result = discover_dataset(YFINANCE_EQ_OHLCV, lake_root=args.lake, force_refresh=True)
         for asset_id, info in result.assets.items():
-            if info.status == TickerStatus.VALID:
-                metadata_by_asset[asset_id] = {"symbol": info.symbol}
-    else:
+            if info.status == TickerStatus.VALID and asset_id not in metadata_by_asset:
+                metadata_by_asset[asset_id] = {"symbol": info.provider_symbol}
+
+    if args.metadata is None and args.lake is None:
         raise SystemExit("Provide --metadata PATH and/or --lake PATH.")
 
     assignments = generate_assignments(

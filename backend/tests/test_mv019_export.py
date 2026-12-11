@@ -72,7 +72,7 @@ def _csv_rows(resp_bytes: bytes) -> list[dict[str, str]]:
 
 
 class TestOhlcvCsv:
-    def test_plain_rfc4180_csv_with_provenance(self, client: TestClient) -> None:
+    def test_plain_rfc4180_csv_with_provenance(self, client: TestClient, tmp_path: Path) -> None:
         r = client.get("/api/v1/assets/yfinance:AAPL/ohlcv/export?format=csv")
         assert r.status_code == 200
         assert r.headers["content-type"].startswith("text/csv")
@@ -80,12 +80,9 @@ class TestOhlcvCsv:
         assert not text.startswith("#") and "\n#" not in text
         assert "\r\n" in text
         # DuckDB loads it with default flags.
-        path = Path(os.environ.get("TMPDIR", "/tmp")) / "mv019_probe.csv"
+        path = tmp_path / "mv019_probe.csv"
         path.write_bytes(r.content)
-        try:
-            n = duckdb.sql(f"select count(*) from read_csv('{path}')").fetchall()[0][0]
-        finally:
-            path.unlink()
+        n = duckdb.sql(f"select count(*) from read_csv('{path}')").fetchall()[0][0]
         assert n == 30
         rows = _csv_rows(r.content)
         assert rows[0]["asset_id"] == "yfinance:AAPL"

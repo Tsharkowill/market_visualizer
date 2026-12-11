@@ -3,7 +3,7 @@
 Defines the request/response contract for /api/v1/comparison.
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -66,18 +66,20 @@ class ComparisonRequest(BaseModel):
         min_length=2,
         max_length=10,
     )
-    alignment: str = Field(
+    alignment: Literal["inner", "outer_null"] = Field(
         "inner",
         description="Calendar alignment: 'inner' (intersection) or 'outer_null' (union).",
     )
-    normalization: str = Field(
+    normalization: Literal["base_100", "cumulative_return", "raw"] = Field(
         "base_100",
         description="Normalization method: 'base_100', 'cumulative_return', or 'raw'.",
     )
     start_date: str | None = Field(None, description="Optional inclusive start date (YYYY-MM-DD).")
     end_date: str | None = Field(None, description="Optional inclusive end date (YYYY-MM-DD).")
     rolling_correlation_window: int | None = Field(
-        None, description="Optional rolling window size (>= 2) for correlation."
+        None,
+        ge=2,
+        description="Optional rolling window size (>= 2) for correlation.",
     )
 
 

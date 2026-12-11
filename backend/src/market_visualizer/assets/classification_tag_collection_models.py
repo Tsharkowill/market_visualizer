@@ -16,9 +16,7 @@ class ProviderClassification(BaseModel):
     """
 
     asset_id: str = Field(..., min_length=1)
-    scheme: str = Field(
-        ..., pattern="^(primary_exchange|exchange|country|currency|sector|industry)$"
-    )
+    scheme: str = Field(..., pattern="^(exchange|country|currency|sector|industry)$")
     value: str = Field(..., min_length=1)
     provider: str = Field(..., min_length=1)
     provenance: str = Field(..., min_length=1)
@@ -133,3 +131,41 @@ class CollectionListItem(BaseModel):
     item_count: int = Field(..., ge=0)
 
     model_config = ConfigDict(frozen=True)
+
+
+class PaginationMeta(BaseModel):
+    """Standard pagination metadata."""
+
+    total: int = Field(..., ge=0)
+    limit: int = Field(..., ge=1)
+    offset: int = Field(..., ge=0)
+    has_more: bool
+
+
+class TagListResponse(BaseModel):
+    """Paginated list of tags."""
+
+    tags: list[Tag]
+    pagination: PaginationMeta
+
+
+class CollectionEnvelope(BaseModel):
+    """Single collection wrapper returned on create."""
+
+    collection: Collection
+
+
+class CollectionListResponse(BaseModel):
+    """Paginated list of collections."""
+
+    collections: list[CollectionListItem]
+    pagination: PaginationMeta
+
+
+class CollectionItemAddedResponse(BaseModel):
+    """Response returned when adding an asset to a collection."""
+
+    collection_id: str
+    asset_id: str
+    position: int = Field(..., ge=0)
+    added_at: str

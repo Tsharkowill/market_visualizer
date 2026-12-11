@@ -5,7 +5,6 @@ Pure-Python, no FastAPI dependency.
 
 from __future__ import annotations
 
-from market_visualizer.analytics.comparisons.alignment import _extract_aligned_returns
 from market_visualizer.analytics.comparisons.models import (
     AlignmentResult,
     Normalization,
@@ -13,11 +12,28 @@ from market_visualizer.analytics.comparisons.models import (
 )
 
 
+def find_common_baseline_index(series_data: list[list[float | None]]) -> int | None:
+    """Return the first index where every series has a non-null positive value."""
+    if not series_data or not series_data[0]:
+        return None
+    n_dates = len(series_data[0])
+    for idx in range(n_dates):
+        if all(
+            idx < len(s) and s[idx] is not None and s[idx] > 0  # type: ignore[operator]
+            for s in series_data
+        ):
+            return idx
+    return None
+
+
 def normalize_series(
     alignment: AlignmentResult,
     normalization: Normalization,
 ) -> list[NormalizedSeries]:
-    """Normalize aligned series for comparison.
+    """Normalize aligned series for comparison using a shared baseline date ``t0``.
+
+    Per ``DESIGN_M4_M6.md §6``, baseline date ``t0`` is the first common
+    non-null trading date across all requested assets.
 
     Args:
         alignment: Result of ``align_series``.
@@ -30,7 +46,11 @@ def normalize_series(
         return []
 
     n_assets = len(alignment.series_data)
-    len(alignment.trading_dates)
+    t0_idx = (
+        None
+        if normalization == Normalization.RAW
+        else find_common_baseline_index(alignment.series_data)
+    )
     results: list[NormalizedSeries] = []
 
     for i in range(n_assets):
@@ -40,9 +60,8 @@ def normalize_series(
         if normalization == Normalization.RAW:
             normalized_values = list(raw_values)
         else:
-            normalized_values = _normalize_with_base(
-                raw_values, alignment.trading_dates, normalization
-            )
+            base_value = raw_values[t0_idx] if t0_idx is not None else None
+            normalized_values = _normalize_with_base(raw_values, base_value, normalization)
 
         results.append(
             NormalizedSeries(
@@ -60,55 +79,24 @@ def normalize_series(
 
 def _normalize_with_base(
     raw_values: list[float | None],
-    trading_dates: list[str],
+    base_value: float | None,
     normalization: Normalization,
 ) -> list[float | None]:
-    """Normalize series using the first common non-null date as baseline.
+    """Normalize a single aligned series against a shared baseline value.
 
     For base_100: 100.0 * (value / base_value)
     For cumulative_return: (value / base_value) - 1.0
-
-    Args:
-        raw_values: Aligned values (float | None).
-        trading_dates: Aligned trading dates.
-        normalization: Normalization type.
-
-    Returns:
-        Normalized values (float | None), same length as raw_values.
     """
-    # Find the first non-null value index
-    base_value: float | None = None
-
-    for idx, val in enumerate(raw_values):
-        if val is not None:
-            base_value = val
-            break
-
     if base_value is None or base_value <= 0:
-        # No valid base → all values are None
         return [None] * len(raw_values)
 
     results: list[float | None] = []
-
-    for idx, val in enumerate(raw_values):
+    for val in raw_values:
         if val is None or val <= 0:
             results.append(None)
-        else:
-            if normalization == Normalization.BASE_100:
-                results.append(100.0 * (val / base_value))
-            else:  # CUMULATIVE_RETURN
-                results.append((val / base_value) - 1.0)
+        elif normalization == Normalization.BASE_100:
+            results.append(100.0 * (val / base_value))
+        else:  # CUMULATIVE_RETURN
+            results.append((val / base_value) - 1.0)
 
     return results
-
-
-def _extract_aligned_returns_for_normalization(
-    aligned_vals: list[float | None],
-) -> list[float | None]:
-    """Compute simple returns from an aligned value list.
-
-    This is a duplicate of alignment._extract_aligned_returns but kept here
-    for normalization module independence. In practice, alignment module owns
-    the canonical implementation.
-    """
-    return _extract_aligned_returns(aligned_vals)

@@ -367,17 +367,17 @@
               "anyOf": [
                 {
                   "type": "integer",
-                  "maximum": 100000,
+                  "maximum": 20000,
                   "minimum": 1
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Maximum row limit.",
+              "description": "Maximum row limit (max 20,000).",
               "title": "Max Rows"
             },
-            "description": "Maximum row limit."
+            "description": "Maximum row limit (max 20,000)."
           }
         ],
         "responses": {
@@ -463,9 +463,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response List Classifications Endpoint Api V1 Classifications Get"
+                  "$ref": "#/components/schemas/ClassificationList"
                 }
               }
             }
@@ -610,9 +608,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response List Tags Endpoint Api V1 Tags Get"
+                  "$ref": "#/components/schemas/TagListResponse"
                 }
               }
             }
@@ -991,9 +987,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response List Collections Endpoint Api V1 Collections Get"
+                  "$ref": "#/components/schemas/CollectionListResponse"
                 }
               }
             }
@@ -1035,9 +1029,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Create Collection Endpoint Api V1 Collections Post"
+                  "$ref": "#/components/schemas/CollectionEnvelope"
                 }
               }
             }
@@ -1135,9 +1127,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Update Collection Endpoint Api V1 Collections  Collection Id  Put"
+                  "$ref": "#/components/schemas/CollectionWithItems"
                 }
               }
             }
@@ -1249,9 +1239,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Add Collection Item Endpoint Api V1 Collections  Collection Id  Items Post"
+                  "$ref": "#/components/schemas/CollectionItemAddedResponse"
                 }
               }
             }
@@ -1358,9 +1346,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Reorder Collection Endpoint Api V1 Collections  Collection Id  Reorder Put"
+                  "$ref": "#/components/schemas/CollectionWithItems"
                 }
               }
             }
@@ -1412,7 +1398,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -1422,7 +1408,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorDetail"
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -1796,9 +1782,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Indicators Endpoint Api V1 Analytics Indicators Post"
+                  "$ref": "#/components/schemas/OHLCVIndicatorResponse"
                 }
               }
             }
@@ -1856,9 +1840,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response List Visualization Configs Endpoint Api V1 Visualization Configs Get"
+                  "$ref": "#/components/schemas/VisualizationConfigListResponse"
                 }
               }
             }
@@ -1881,7 +1863,7 @@
           "workspaces"
         ],
         "summary": "Create a visualization config",
-        "description": "Create a new visualization config with validation.\n\nAccepts a JSON string in the `config` query parameter containing the\nfull config dict (with schema_version, kind, etc.).",
+        "description": "Create a new visualization config with validation.",
         "operationId": "create_visualization_config_endpoint_api_v1_visualization_configs_post",
         "parameters": [
           {
@@ -1924,7 +1906,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/VisualizationConfigResponse"
+                }
               }
             }
           },
@@ -1967,9 +1951,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Visualization Config Endpoint Api V1 Visualization Configs  Viz Id  Get"
+                  "$ref": "#/components/schemas/VisualizationConfigResponse"
                 }
               }
             }
@@ -2048,9 +2030,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Update Visualization Config Endpoint Api V1 Visualization Configs  Viz Id  Put"
+                  "$ref": "#/components/schemas/VisualizationConfigResponse"
                 }
               }
             }
@@ -2143,9 +2123,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response List Workspaces Endpoint Api V1 Workspaces Get"
+                  "$ref": "#/components/schemas/WorkspaceListResponse"
                 }
               }
             }
@@ -2185,7 +2163,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
               }
             }
           },
@@ -2228,9 +2208,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Get Workspace Endpoint Api V1 Workspaces  Ws Id  Get"
+                  "$ref": "#/components/schemas/WorkspaceResponse"
                 }
               }
             }
@@ -2282,9 +2260,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Update Workspace Endpoint Api V1 Workspaces  Ws Id  Put"
+                  "$ref": "#/components/schemas/WorkspaceResponse"
                 }
               }
             }
@@ -2359,6 +2335,66 @@
   },
   "components": {
     "schemas": {
+      "Alignment": {
+        "type": "string",
+        "enum": [
+          "inner",
+          "outer_null"
+        ],
+        "title": "Alignment",
+        "description": "Calendar alignment for asset_comparison."
+      },
+      "AssetComparisonConfig": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "asset_comparison",
+            "title": "Kind",
+            "default": "asset_comparison"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "description": "Schema version \u2014 must be 1."
+          },
+          "dataset_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Dataset Id"
+          },
+          "asset_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 2,
+            "title": "Asset Ids"
+          },
+          "date_range": {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          "alignment": {
+            "$ref": "#/components/schemas/Alignment",
+            "default": "inner"
+          },
+          "normalization": {
+            "$ref": "#/components/schemas/Normalization",
+            "default": "base_100"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "dataset_id",
+          "asset_ids",
+          "date_range"
+        ],
+        "title": "AssetComparisonConfig",
+        "description": "Configuration for kind='asset_comparison'."
+      },
       "AssetInfo": {
         "properties": {
           "asset_id": {
@@ -2545,6 +2581,19 @@
         "title": "CollectionCreate",
         "description": "Request body for creating a collection."
       },
+      "CollectionEnvelope": {
+        "properties": {
+          "collection": {
+            "$ref": "#/components/schemas/Collection"
+          }
+        },
+        "type": "object",
+        "required": [
+          "collection"
+        ],
+        "title": "CollectionEnvelope",
+        "description": "Single collection wrapper returned on create."
+      },
       "CollectionItem": {
         "properties": {
           "asset_id": {
@@ -2570,6 +2619,105 @@
         ],
         "title": "CollectionItem",
         "description": "An asset within a collection, with ordering."
+      },
+      "CollectionItemAddedResponse": {
+        "properties": {
+          "collection_id": {
+            "type": "string",
+            "title": "Collection Id"
+          },
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Position"
+          },
+          "added_at": {
+            "type": "string",
+            "title": "Added At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "collection_id",
+          "asset_id",
+          "position",
+          "added_at"
+        ],
+        "title": "CollectionItemAddedResponse",
+        "description": "Response returned when adding an asset to a collection."
+      },
+      "CollectionListItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Item Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "updated_at",
+          "item_count"
+        ],
+        "title": "CollectionListItem",
+        "description": "A lightweight collection listing (without items)."
+      },
+      "CollectionListResponse": {
+        "properties": {
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/CollectionListItem"
+            },
+            "type": "array",
+            "title": "Collections"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "collections",
+          "pagination"
+        ],
+        "title": "CollectionListResponse",
+        "description": "Paginated list of collections."
       },
       "CollectionUpdate": {
         "properties": {
@@ -2641,12 +2789,21 @@
           },
           "alignment": {
             "type": "string",
+            "enum": [
+              "inner",
+              "outer_null"
+            ],
             "title": "Alignment",
             "description": "Calendar alignment: 'inner' (intersection) or 'outer_null' (union).",
             "default": "inner"
           },
           "normalization": {
             "type": "string",
+            "enum": [
+              "base_100",
+              "cumulative_return",
+              "raw"
+            ],
             "title": "Normalization",
             "description": "Normalization method: 'base_100', 'cumulative_return', or 'raw'.",
             "default": "base_100"
@@ -2678,7 +2835,8 @@
           "rolling_correlation_window": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "minimum": 2.0
               },
               {
                 "type": "null"
@@ -3078,17 +3236,68 @@
         "title": "DatasetSummary",
         "description": "Minimal dataset info for the list endpoint."
       },
-      "ErrorDetail": {
+      "DatePreset": {
+        "type": "string",
+        "enum": [
+          "1M",
+          "3M",
+          "6M",
+          "1Y",
+          "5Y",
+          "MAX"
+        ],
+        "title": "DatePreset",
+        "description": "Supported date-range presets."
+      },
+      "DateRange": {
+        "properties": {
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatePreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DateRange",
+        "description": "Either a preset or explicit start/end dates.\n\nValidates that either ``preset`` or both ``start_date`` and ``end_date``\nare provided (mutually exclusive), dates are valid ISO ``YYYY-MM-DD``,\nand ``start_date <= end_date``."
+      },
+      "ErrorDetails": {
         "properties": {
           "code": {
             "type": "string",
-            "title": "Code",
-            "description": "Machine-readable error code."
+            "title": "Code"
           },
           "message": {
             "type": "string",
-            "title": "Message",
-            "description": "Safe human-readable error message."
+            "title": "Message"
           },
           "details": {
             "anyOf": [
@@ -3104,8 +3313,7 @@
                 "type": "null"
               }
             ],
-            "title": "Details",
-            "description": "Optional additional error details."
+            "title": "Details"
           }
         },
         "type": "object",
@@ -3113,8 +3321,21 @@
           "code",
           "message"
         ],
-        "title": "ErrorDetail",
-        "description": "Machine-readable error envelope."
+        "title": "ErrorDetails",
+        "description": "Machine-readable error envelope payload."
+      },
+      "ErrorEnvelope": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetails"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorEnvelope",
+        "description": "Standard /api/v1 error envelope."
       },
       "HTTPValidationError": {
         "properties": {
@@ -3147,6 +3368,16 @@
         ],
         "title": "HealthResponse",
         "description": "Typed health check response."
+      },
+      "Normalization": {
+        "type": "string",
+        "enum": [
+          "base_100",
+          "cumulative_return",
+          "raw"
+        ],
+        "title": "Normalization",
+        "description": "Normalization modes for asset_comparison."
       },
       "NormalizedSeriesSchema": {
         "properties": {
@@ -3326,6 +3557,101 @@
         "title": "OHLCVCoverage",
         "description": "Coverage metadata for an OHLCV response."
       },
+      "OHLCVIndicatorResponse": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id",
+            "description": "Canonical asset identifier."
+          },
+          "provider_symbol": {
+            "type": "string",
+            "title": "Provider Symbol",
+            "description": "Verbatim provider symbol."
+          },
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id",
+            "description": "Dataset queried."
+          },
+          "frequency": {
+            "type": "string",
+            "title": "Frequency",
+            "description": "Observation frequency."
+          },
+          "price_adjustment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Adjustment",
+            "description": "Price adjustment type."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Currency code."
+          },
+          "exchange_timezone": {
+            "type": "string",
+            "title": "Exchange Timezone",
+            "description": "Exchange timezone (IANA)."
+          },
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/OHLCVBar"
+            },
+            "type": "array",
+            "title": "Bars",
+            "description": "Ordered OHLCV bars (ascending by trading_date)."
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/OHLCVCoverage",
+            "description": "Coverage metadata."
+          },
+          "overlays": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Overlays",
+            "description": "Map of overlay key (e.g. 'sma_20', 'ema_50') to aligned values."
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "provider_symbol",
+          "dataset_id",
+          "frequency",
+          "exchange_timezone",
+          "bars",
+          "coverage"
+        ],
+        "title": "OHLCVIndicatorResponse",
+        "description": "OHLCV response extended with aligned indicator overlay series."
+      },
       "OHLCVResponse": {
         "properties": {
           "asset_id": {
@@ -3403,6 +3729,35 @@
         "title": "OHLCVResponse",
         "description": "Full OHLCV response with metadata."
       },
+      "Overlay": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/OverlayType"
+          },
+          "window": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Window"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "window"
+        ],
+        "title": "Overlay",
+        "description": "A technical-overlay specification."
+      },
+      "OverlayType": {
+        "type": "string",
+        "enum": [
+          "sma",
+          "ema"
+        ],
+        "title": "OverlayType",
+        "description": "Supported overlay types for price_time_series."
+      },
       "PaginatedAssets": {
         "properties": {
           "assets": {
@@ -3428,6 +3783,38 @@
         "title": "PaginatedAssets",
         "description": "Paginated asset list response."
       },
+      "PaginationMeta": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "has_more"
+        ],
+        "title": "PaginationMeta",
+        "description": "Standard pagination metadata."
+      },
       "Panel": {
         "properties": {
           "panel_id": {
@@ -3450,14 +3837,9 @@
             "maximum": 2.0,
             "minimum": 1.0,
             "title": "Span"
-          },
-          "config": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Config",
-            "description": "Panel configuration (asset, date range, overlays, etc.)."
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "panel_id",
@@ -3466,7 +3848,7 @@
           "span"
         ],
         "title": "Panel",
-        "description": "A single panel inside a workspace layout."
+        "description": "A single panel inside a workspace layout (reference-only, no embedded data)."
       },
       "PriceObservationSchema": {
         "properties": {
@@ -3537,6 +3919,52 @@
         "title": "PriceObservationSchema",
         "description": "A single price observation for a comparison series."
       },
+      "PriceTimeSeriesConfig": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "price_time_series",
+            "title": "Kind",
+            "default": "price_time_series"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "description": "Schema version \u2014 must be 1."
+          },
+          "dataset_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Dataset Id"
+          },
+          "asset_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Asset Id"
+          },
+          "date_range": {
+            "$ref": "#/components/schemas/DateRange"
+          },
+          "overlays": {
+            "items": {
+              "$ref": "#/components/schemas/Overlay"
+            },
+            "type": "array",
+            "title": "Overlays"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "dataset_id",
+          "asset_id",
+          "date_range"
+        ],
+        "title": "PriceTimeSeriesConfig",
+        "description": "Configuration for kind='price_time_series'."
+      },
       "ProviderClassification": {
         "properties": {
           "asset_id": {
@@ -3546,7 +3974,7 @@
           },
           "scheme": {
             "type": "string",
-            "pattern": "^(primary_exchange|exchange|country|currency|sector|industry)$",
+            "pattern": "^(exchange|country|currency|sector|industry)$",
             "title": "Scheme"
           },
           "value": {
@@ -3761,6 +4189,27 @@
         "title": "TagCreate",
         "description": "Request body for creating a tag."
       },
+      "TagListResponse": {
+        "properties": {
+          "tags": {
+            "items": {
+              "$ref": "#/components/schemas/Tag"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tags",
+          "pagination"
+        ],
+        "title": "TagListResponse",
+        "description": "Paginated list of tags."
+      },
       "TagUpdate": {
         "properties": {
           "name": {
@@ -3835,6 +4284,90 @@
         ],
         "title": "ValidationError"
       },
+      "VisualizationConfigListResponse": {
+        "properties": {
+          "visualization_configs": {
+            "items": {
+              "$ref": "#/components/schemas/VisualizationConfigResponse"
+            },
+            "type": "array",
+            "title": "Visualization Configs"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/WorkspacePagination"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visualization_configs",
+          "pagination"
+        ],
+        "title": "VisualizationConfigListResponse",
+        "description": "Paginated list of visualization configurations."
+      },
+      "VisualizationConfigResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "price_time_series",
+              "asset_comparison"
+            ],
+            "title": "Kind"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version"
+          },
+          "config": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriceTimeSeriesConfig"
+              },
+              {
+                "$ref": "#/components/schemas/AssetComparisonConfig"
+              }
+            ],
+            "title": "Config",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "asset_comparison": "#/components/schemas/AssetComparisonConfig",
+                "price_time_series": "#/components/schemas/PriceTimeSeriesConfig"
+              }
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "kind",
+          "schema_version",
+          "config",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "VisualizationConfigResponse",
+        "description": "Stored visualization configuration returned by the API."
+      },
       "WorkspaceCreate": {
         "properties": {
           "name": {
@@ -3870,11 +4403,13 @@
         "properties": {
           "schema_version": {
             "type": "integer",
+            "const": 1,
             "title": "Schema Version",
             "description": "Schema version \u2014 must be 1."
           },
           "type": {
             "type": "string",
+            "const": "stack",
             "title": "Type",
             "default": "stack"
           },
@@ -3893,6 +4428,7 @@
             "title": "Panels"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "schema_version",
@@ -3901,6 +4437,109 @@
         ],
         "title": "WorkspaceLayout",
         "description": "Workspace layout with ordered panels in 1- or 2-column stack."
+      },
+      "WorkspaceListResponse": {
+        "properties": {
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceResponse"
+            },
+            "type": "array",
+            "title": "Workspaces"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/WorkspacePagination"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspaces",
+          "pagination"
+        ],
+        "title": "WorkspaceListResponse",
+        "description": "Paginated list of workspaces."
+      },
+      "WorkspacePagination": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Offset"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "has_more"
+        ],
+        "title": "WorkspacePagination",
+        "description": "Pagination metadata for workspace and visualization config lists."
+      },
+      "WorkspaceResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/WorkspaceLayout"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "schema_version",
+          "layout",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "WorkspaceResponse",
+        "description": "Stored workspace returned by the API."
       },
       "WorkspaceUpdate": {
         "properties": {

@@ -86,35 +86,32 @@ class TestDateRange:
 
     def test_preset_only_valid(self) -> None:
         dr = DateRange(preset=DatePreset.ONE_Y)
-        dr.validate()
+        assert dr.preset == DatePreset.ONE_Y
 
     def test_explicit_dates_valid(self) -> None:
         dr = DateRange(start_date="2025-01-01", end_date="2025-12-31")
-        dr.validate()
+        assert dr.start_date == "2025-01-01"
+        assert dr.end_date == "2025-12-31"
 
     def test_explicit_dates_equal(self) -> None:
         dr = DateRange(start_date="2025-06-15", end_date="2025-06-15")
-        dr.validate()
+        assert dr.start_date == dr.end_date
 
     def test_start_after_end_rejected(self) -> None:
-        dr = DateRange(start_date="2025-12-31", end_date="2025-01-01")
         with pytest.raises(ValueError, match="start_date"):
-            dr.validate()
+            DateRange(start_date="2025-12-31", end_date="2025-01-01")
 
     def test_mixed_preset_and_dates_rejected(self) -> None:
-        dr = DateRange(preset=DatePreset.ONE_Y, start_date="2025-01-01", end_date="2025-12-31")
         with pytest.raises(ValueError, match="Cannot specify both"):
-            dr.validate()
+            DateRange(preset=DatePreset.ONE_Y, start_date="2025-01-01", end_date="2025-12-31")
 
     def test_start_without_end_rejected(self) -> None:
-        dr = DateRange(start_date="2025-01-01")
         with pytest.raises(ValueError, match="end_date is also required"):
-            dr.validate()
+            DateRange(start_date="2025-01-01")
 
     def test_end_without_start_rejected(self) -> None:
-        dr = DateRange(end_date="2025-12-31")
         with pytest.raises(ValueError, match="start_date is also required"):
-            dr.validate()
+            DateRange(end_date="2025-12-31")
 
 
 # ---------------------------------------------------------------------------
@@ -310,7 +307,7 @@ class TestWorkspaceLayout:
                 {"panel_id": "p1", "visualization_id": "v1", "order": 0, "span": 1},
             ],
         )
-        layout.validate()
+        assert layout.columns == 1
 
     def test_valid_two_columns(self) -> None:
         layout = WorkspaceLayout(
@@ -322,19 +319,18 @@ class TestWorkspaceLayout:
                 {"panel_id": "p2", "visualization_id": "v2", "order": 1, "span": 1},
             ],
         )
-        layout.validate()
+        assert layout.columns == 2
 
     def test_span_exceeds_columns_rejected(self) -> None:
-        layout = WorkspaceLayout(
-            schema_version=1,
-            type="stack",
-            columns=1,
-            panels=[
-                {"panel_id": "p1", "visualization_id": "v1", "order": 0, "span": 2},
-            ],
-        )
         with pytest.raises(ValueError, match="span"):
-            layout.validate()
+            WorkspaceLayout(
+                schema_version=1,
+                type="stack",
+                columns=1,
+                panels=[
+                    {"panel_id": "p1", "visualization_id": "v1", "order": 0, "span": 2},
+                ],
+            )
 
     def test_invalid_schema_version_rejected(self) -> None:
         with pytest.raises(ValueError, match="Unsupported schema_version"):
@@ -1092,8 +1088,7 @@ class TestWorkspaceAPI:
         response = client.post("/api/v1/workspaces", json=payload)
         assert response.status_code == 422
         body = response.json()
-        # Pydantic returns detail array for validation errors
-        assert "detail" in body
+        assert body["error"]["code"] == "VALIDATION_ERROR"
 
     def test_get_workspace(self, client: TestClient) -> None:
         viz_id = self._create_viz(
@@ -1247,7 +1242,7 @@ class TestWorkspaceAPI:
         response = client.post("/api/v1/workspaces", json=payload)
         assert response.status_code == 422
         body = response.json()
-        assert "detail" in body  # Pydantic validation error format
+        assert body["error"]["code"] == "VALIDATION_ERROR"
 
     def test_broken_viz_ref_returns_422(self, client: TestClient) -> None:
         """Broken viz refs in workspace panels return VALIDATION_ERROR."""

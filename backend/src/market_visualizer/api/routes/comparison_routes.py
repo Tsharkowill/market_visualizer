@@ -18,6 +18,7 @@ from market_visualizer.api.schemas.comparison_schemas import (
 from market_visualizer.application.comparison_service import (
     compare_assets_service,
 )
+from market_visualizer.exceptions import ErrorEnvelope
 
 router = APIRouter(prefix="/api/v1", tags=["comparison"])
 
@@ -26,8 +27,8 @@ router = APIRouter(prefix="/api/v1", tags=["comparison"])
     "/comparison",
     response_model=ComparisonResponse,
     responses={
-        400: {"model": ErrorDetail, "description": "Bad request (invalid input)."},
-        422: {"model": ErrorDetail, "description": "Validation error (malformed series)."},
+        400: {"model": ErrorEnvelope, "description": "Bad request (invalid input)."},
+        422: {"model": ErrorEnvelope, "description": "Validation error (malformed series)."},
     },
     summary="Compare multiple assets on aligned daily calendars",
     description=(
@@ -60,7 +61,7 @@ def compare_assets_endpoint(request: ComparisonRequest) -> ComparisonResponse:
         raise HTTPException(
             status_code=400,
             detail=ErrorDetail(
-                code="INVALID_COMPARISON",
+                code="VALIDATION_ERROR",
                 message=str(exc),
             ).model_dump(),
         ) from exc

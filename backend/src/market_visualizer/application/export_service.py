@@ -124,6 +124,7 @@ def parse_indicator_specs(spec: str | None) -> list[tuple[str, int | None]]:
     if not spec or not spec.strip():
         return []
     parsed: list[tuple[str, int | None]] = []
+    seen: set[tuple[str, int | None]] = set()
     for raw in spec.split(","):
         token = raw.strip().lower()
         if not token:
@@ -132,7 +133,10 @@ def parse_indicator_specs(spec: str | None) -> list[tuple[str, int | None]]:
         if name in ("returns", "drawdown"):
             if window_str:
                 raise ExportValidationError(f"Indicator {name!r} does not take a window.")
-            parsed.append((name, None))
+            entry = (name, None)
+            if entry not in seen:
+                seen.add(entry)
+                parsed.append(entry)
             continue
         if name not in ("sma", "ema", "rsi", "volatility"):
             raise ExportValidationError(
@@ -149,7 +153,10 @@ def parse_indicator_specs(spec: str | None) -> list[tuple[str, int | None]]:
             raise ExportValidationError(f"Indicator window must be in 1..1000, got {window}.")
         if name == "volatility" and window < 2:
             raise ExportValidationError("volatility window must be >= 2.")
-        parsed.append((name, window))
+        entry = (name, window)
+        if entry not in seen:
+            seen.add(entry)
+            parsed.append(entry)
     if len(parsed) > MAX_INDICATORS:
         raise ExportValidationError(f"At most {MAX_INDICATORS} indicators may be exported.")
     return parsed

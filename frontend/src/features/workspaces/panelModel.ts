@@ -24,6 +24,8 @@ export interface PanelDraft {
   dataset_id: string;
   asset_id: string;
   preset: DatePresetValue;
+  start_date: string | null;
+  end_date: string | null;
   overlays: OverlayDraft[];
 }
 
@@ -37,18 +39,23 @@ export function newPanelDraft(asset_id: string, order: number, dataset_id = DEFA
     dataset_id,
     asset_id,
     preset: '1Y',
+    start_date: null,
+    end_date: null,
     overlays: [{ type: 'sma', window: 20 }],
   };
 }
 
 /** Backend `price_time_series` config body (schema_version 1). */
 export function toVizConfig(p: PanelDraft): Record<string, unknown> {
+  const hasExplicitDates = Boolean(p.start_date && p.end_date);
   return {
     schema_version: 1,
     kind: 'price_time_series',
     dataset_id: p.dataset_id,
     asset_id: p.asset_id,
-    date_range: { preset: p.preset, start_date: null, end_date: null },
+    date_range: hasExplicitDates
+      ? { preset: null, start_date: p.start_date, end_date: p.end_date }
+      : { preset: p.preset, start_date: null, end_date: null },
     overlays: p.overlays.map((o) => ({ type: o.type, window: o.window })),
   };
 }
@@ -61,13 +68,12 @@ export function draftsFromWorkspace(
   const drafts: PanelDraft[] = [];
   for (const panel of layout.panels) {
     const viz = vizById[panel.visualization_id];
-    if (!viz || viz.kind !== 'price_time_series') continue;
-    const cfg = viz.config as {
-      dataset_id?: string;
-      asset_id?: string;
-      date_range?: { preset?: DatePresetValue | null };
-      overlays?: OverlayDraft[];
-    };
+    if (!viz || viz.kind !== 'price_time_series' || viz.config.kind !== 'price_time_series') {
+      continue;
+    }
+    const cfg = viz.config;
+    const explicitStart = cfg.date_range?.start_date ?? null;
+    const explicitEnd = cfg.date_range?.end_date ?? null;
     drafts.push({
       panel_id: panel.panel_id,
       visualization_id: viz.id,
@@ -76,7 +82,9 @@ export function draftsFromWorkspace(
       title: viz.title,
       dataset_id: cfg.dataset_id ?? DEFAULT_DATASET_ID,
       asset_id: cfg.asset_id ?? '',
-      preset: cfg.date_range?.preset ?? 'MAX',
+      preset: (cfg.date_range?.preset as DatePresetValue | null) ?? 'MAX',
+      start_date: explicitStart,
+      end_date: explicitEnd,
       overlays: (cfg.overlays ?? []).map((o) => ({ type: o.type, window: o.window })),
     });
   }
@@ -94,7 +102,6 @@ export function toLayout(drafts: PanelDraft[], columns: 1 | 2, vizIds: Record<st
       visualization_id: p.visualization_id ?? vizIds[p.panel_id],
       order: i,
       span: Math.min(p.span, columns),
-      config: {},
     })),
-  } as WorkspaceLayout;
+  };
 }

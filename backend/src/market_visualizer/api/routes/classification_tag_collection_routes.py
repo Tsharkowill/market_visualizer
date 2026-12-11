@@ -23,20 +23,28 @@
 from fastapi import APIRouter, HTTPException, Query
 
 from market_visualizer.application import classification_tag_collection_service
+from market_visualizer.application.classification_tag_collection_service import (
+    ResourceConflictError,
+    ResourceNotFoundError,
+)
 from market_visualizer.assets.classification_tag_collection_models import (
     AssetTagAssignment,
     AssetTagListResponse,
     ClassificationList,
     CollectionCreate,
+    CollectionEnvelope,
+    CollectionItemAddedResponse,
+    CollectionListResponse,
     CollectionUpdate,
     CollectionWithItems,
     Tag,
     TagCreate,
+    TagListResponse,
     TagUpdate,
 )
 from market_visualizer.exceptions import ErrorDetails, map_error
 from market_visualizer.settings import settings
-from market_visualizer.storage.connection import get_connection
+from market_visualizer.storage.connection import connection_scope
 
 router = APIRouter(prefix="/api/v1", tags=["classifications", "tags", "collections"])
 
@@ -57,7 +65,7 @@ def _error_response(error: ErrorDetails, status_code: int = 500) -> dict:
 
 @router.get(
     "/classifications",
-    response_model=dict,
+    response_model=ClassificationList,
     summary="List all provider classifications",
 )
 async def list_classifications_endpoint(
@@ -70,7 +78,7 @@ async def list_classifications_endpoint(
 ):
     """Return a paginated list of provider classifications."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = classification_tag_collection_service.get_all_provider_classifications(
                 conn, scheme=scheme, limit=limit, offset=offset
             )
@@ -97,7 +105,7 @@ async def list_asset_classifications_endpoint(
 ):
     """Return provider classifications for a specific asset."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = classification_tag_collection_service.get_provider_classifications(
                 conn, asset_id=asset_id, scheme=scheme, limit=limit, offset=offset
             )
@@ -115,7 +123,7 @@ async def list_asset_classifications_endpoint(
 
 @router.get(
     "/tags",
-    response_model=dict,
+    response_model=TagListResponse,
     summary="List all tags",
 )
 async def list_tags_endpoint(
@@ -124,7 +132,7 @@ async def list_tags_endpoint(
 ):
     """Return a paginated list of all tags."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = classification_tag_collection_service.list_tags(
                 conn, limit=limit, offset=offset
             )
@@ -144,19 +152,19 @@ async def list_tags_endpoint(
 async def create_tag_endpoint(body: TagCreate):
     """Create a new tag with a normalized slug."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             tag = classification_tag_collection_service.create_tag(
                 conn, name=body.name, description=body.description
             )
-    except ValueError as exc:
+    except ResourceConflictError as exc:
         raise HTTPException(
             status_code=409,
-            detail=_error_response(
-                ErrorDetails(
-                    code="TAG_ALREADY_EXISTS",
-                    message=str(exc),
-                )
-            ),
+            detail=_error_response(ErrorDetails(code=exc.code, message=exc.message)),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="VALIDATION_ERROR", message=str(exc))),
         )
     except Exception as exc:
         error = map_error(exc)
@@ -173,7 +181,7 @@ async def create_tag_endpoint(body: TagCreate):
 async def get_tag_endpoint(tag_id: str):
     """Look up a tag by its slug/id."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             tag = classification_tag_collection_service.get_tag(conn, tag_id=tag_id)
     except Exception as exc:
         error = map_error(exc)
@@ -200,10 +208,20 @@ async def get_tag_endpoint(tag_id: str):
 async def update_tag_endpoint(tag_id: str, body: TagUpdate):
     """Update a tag's name or description."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             tag = classification_tag_collection_service.update_tag(
                 conn, tag_id=tag_id, name=body.name, description=body.description
             )
+    except ResourceConflictError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=_error_response(ErrorDetails(code=exc.code, message=exc.message)),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="VALIDATION_ERROR", message=str(exc))),
+        )
     except Exception as exc:
         error = map_error(exc)
         raise HTTPException(status_code=500, detail=_error_response(error))
@@ -229,7 +247,7 @@ async def update_tag_endpoint(tag_id: str, body: TagUpdate):
 async def delete_tag_endpoint(tag_id: str):
     """Delete a tag and all its asset assignments."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             deleted = classification_tag_collection_service.delete_tag(conn, tag_id=tag_id)
     except Exception as exc:
         error = map_error(exc)
@@ -261,19 +279,19 @@ async def delete_tag_endpoint(tag_id: str):
 async def assign_tag_endpoint(asset_id: str, tag_id: str):
     """Assign an existing tag to an asset (many-to-many)."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             assignment = classification_tag_collection_service.assign_tag_to_asset(
                 conn, asset_id=asset_id, tag_id=tag_id
             )
-    except ValueError as exc:
+    except ResourceNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail=_error_response(
-                ErrorDetails(
-                    code="TAG_NOT_FOUND",
-                    message=str(exc),
-                )
-            ),
+            detail=_error_response(ErrorDetails(code=exc.code, message=exc.message)),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="VALIDATION_ERROR", message=str(exc))),
         )
     except Exception as exc:
         error = map_error(exc)
@@ -290,7 +308,7 @@ async def assign_tag_endpoint(asset_id: str, tag_id: str):
 async def remove_tag_endpoint(asset_id: str, tag_id: str):
     """Remove an asset-tag assignment."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             classification_tag_collection_service.remove_tag_from_asset(
                 conn, asset_id=asset_id, tag_id=tag_id
             )
@@ -307,7 +325,7 @@ async def remove_tag_endpoint(asset_id: str, tag_id: str):
 async def list_asset_tags_endpoint(asset_id: str):
     """Return all tags assigned to an asset."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             tags = classification_tag_collection_service.get_tags_for_asset(conn, asset_id=asset_id)
     except Exception as exc:
         error = map_error(exc)
@@ -323,7 +341,7 @@ async def list_asset_tags_endpoint(asset_id: str):
 
 @router.get(
     "/collections",
-    response_model=dict,
+    response_model=CollectionListResponse,
     summary="List all collections",
 )
 async def list_collections_endpoint(
@@ -332,7 +350,7 @@ async def list_collections_endpoint(
 ):
     """Return a paginated list of collections."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = classification_tag_collection_service.list_collections(
                 conn, limit=limit, offset=offset
             )
@@ -345,26 +363,26 @@ async def list_collections_endpoint(
 
 @router.post(
     "/collections",
-    response_model=dict,
+    response_model=CollectionEnvelope,
     status_code=201,
     summary="Create a new collection",
 )
 async def create_collection_endpoint(body: CollectionCreate):
     """Create a new saved collection."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = classification_tag_collection_service.create_collection(
                 conn, name=body.name, description=body.description
             )
-    except ValueError as exc:
+    except ResourceConflictError as exc:
         raise HTTPException(
             status_code=409,
-            detail=_error_response(
-                ErrorDetails(
-                    code="COLLECTION_ALREADY_EXISTS",
-                    message=str(exc),
-                )
-            ),
+            detail=_error_response(ErrorDetails(code=exc.code, message=exc.message)),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="VALIDATION_ERROR", message=str(exc))),
         )
     except Exception as exc:
         error = map_error(exc)
@@ -381,7 +399,7 @@ async def create_collection_endpoint(body: CollectionCreate):
 async def get_collection_endpoint(collection_id: str):
     """Look up a collection and its ordered items."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = classification_tag_collection_service.get_collection(
                 conn, collection_id=collection_id
             )
@@ -404,19 +422,29 @@ async def get_collection_endpoint(collection_id: str):
 
 @router.put(
     "/collections/{collection_id}",
-    response_model=dict,
+    response_model=CollectionWithItems,
     summary="Update a collection",
 )
 async def update_collection_endpoint(collection_id: str, body: CollectionUpdate):
     """Update a collection's name or description."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = classification_tag_collection_service.update_collection(
                 conn,
                 collection_id=collection_id,
                 name=body.name,
                 description=body.description,
             )
+    except ResourceConflictError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=_error_response(ErrorDetails(code=exc.code, message=exc.message)),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="VALIDATION_ERROR", message=str(exc))),
+        )
     except Exception as exc:
         error = map_error(exc)
         raise HTTPException(status_code=500, detail=_error_response(error))
@@ -442,7 +470,7 @@ async def update_collection_endpoint(collection_id: str, body: CollectionUpdate)
 async def delete_collection_endpoint(collection_id: str):
     """Delete a collection and all its items."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             deleted = classification_tag_collection_service.delete_collection(
                 conn, collection_id=collection_id
             )
@@ -469,7 +497,7 @@ async def delete_collection_endpoint(collection_id: str):
 
 @router.post(
     "/collections/{collection_id}/items",
-    response_model=dict,
+    response_model=CollectionItemAddedResponse,
     status_code=201,
     summary="Add an asset to a collection",
 )
@@ -484,19 +512,19 @@ async def add_collection_item_endpoint(
 ):
     """Add an asset to a collection with optional position."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = classification_tag_collection_service.add_asset_to_collection(
                 conn, collection_id=collection_id, asset_id=asset_id, position=position
             )
-    except ValueError as exc:
+    except ResourceNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail=_error_response(
-                ErrorDetails(
-                    code="COLLECTION_NOT_FOUND",
-                    message=str(exc),
-                )
-            ),
+            detail=_error_response(ErrorDetails(code=exc.code, message=exc.message)),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="VALIDATION_ERROR", message=str(exc))),
         )
     except Exception as exc:
         error = map_error(exc)
@@ -513,7 +541,7 @@ async def add_collection_item_endpoint(
 async def remove_collection_item_endpoint(collection_id: str, asset_id: str):
     """Remove an asset from a collection."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             classification_tag_collection_service.remove_asset_from_collection(
                 conn, collection_id=collection_id, asset_id=asset_id
             )
@@ -524,7 +552,7 @@ async def remove_collection_item_endpoint(collection_id: str, asset_id: str):
 
 @router.put(
     "/collections/{collection_id}/reorder",
-    response_model=dict,
+    response_model=CollectionWithItems,
     summary="Reorder all items in a collection",
 )
 async def reorder_collection_endpoint(
@@ -533,19 +561,19 @@ async def reorder_collection_endpoint(
 ):
     """Reorder collection items by providing the desired sequence of asset IDs."""
     try:
-        with get_connection(settings.sqlite_db_path) as conn:
+        with connection_scope(settings.sqlite_db_path) as conn:
             result = classification_tag_collection_service.reorder_collection(
                 conn, collection_id=collection_id, asset_ids=asset_ids
             )
-    except ValueError as exc:
+    except ResourceNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail=_error_response(
-                ErrorDetails(
-                    code="COLLECTION_NOT_FOUND",
-                    message=str(exc),
-                )
-            ),
+            detail=_error_response(ErrorDetails(code=exc.code, message=exc.message)),
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(ErrorDetails(code="VALIDATION_ERROR", message=str(exc))),
         )
     except Exception as exc:
         error = map_error(exc)

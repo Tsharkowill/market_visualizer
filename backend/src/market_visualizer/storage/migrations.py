@@ -19,11 +19,31 @@ def _get_installed_versions(conn: sqlite3.Connection) -> set:
     return {row[0] for row in cursor.fetchall()}
 
 
+def _split_sql_statements(sql: str) -> list[str]:
+    """Split a migration script into complete SQL statements."""
+    statements: list[str] = []
+    buffer: list[str] = []
+    for line in sql.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("--"):
+            continue
+        buffer.append(line)
+        candidate = "\n".join(buffer)
+        if sqlite3.complete_statement(candidate):
+            statements.append(candidate.strip())
+            buffer.clear()
+    remainder = "\n".join(buffer).strip()
+    if remainder:
+        statements.append(remainder)
+    return statements
+
+
 def apply_migrations(conn: sqlite3.Connection) -> None:
     """Run any pending SQL migrations in version order.
 
     Creates the ``schema_migrations`` tracking table if missing,
-    then executes every ``NNN_name.sql`` whose version is not yet recorded.
+    then executes every ``NNN_name.sql`` whose version is not yet recorded
+    atomically within a transaction.
     """
     conn.execute(
         """
@@ -47,13 +67,18 @@ def apply_migrations(conn: sqlite3.Connection) -> None:
         with open(sql_path, encoding="utf-8") as f:
             sql = f.read().strip()
 
-        # Execute the migration inside a transaction.
-        conn.executescript(sql)
-        conn.execute(
-            "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
-            (version, datetime.now(UTC).isoformat()),
-        )
-        conn.commit()
+        statements = _split_sql_statements(sql)
+        try:
+            for stmt in statements:
+                conn.execute(stmt)
+            conn.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                (version, datetime.now(UTC).isoformat()),
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         applied.append(version)
 
     if applied:

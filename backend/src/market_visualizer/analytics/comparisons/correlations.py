@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 
+from market_visualizer.analytics.comparisons.alignment import _extract_aligned_returns
 from market_visualizer.analytics.comparisons.models import (
     ComparisonSeries,
     PairwiseCorrelationMatrix,
@@ -17,6 +18,7 @@ from market_visualizer.analytics.comparisons.models import (
 
 def compute_return_correlation(
     *series: ComparisonSeries | list[float | None],
+    asset_ids: list[str] | None = None,
 ) -> PairwiseCorrelationMatrix:
     """Compute pairwise Pearson correlation on aligned simple returns.
 
@@ -30,6 +32,7 @@ def compute_return_correlation(
 
     Args:
         *series: Two or more series (``ComparisonSeries`` or ``list[float | None]``).
+        asset_ids: Optional explicit asset IDs corresponding to *series*.
 
     Returns:
         ``PairwiseCorrelationMatrix``.
@@ -39,26 +42,29 @@ def compute_return_correlation(
     """
     # Normalize inputs: extract close values or use directly
     close_values: list[list[float | None]] = []
-    asset_ids: list[str] = []
+    resolved_ids: list[str] = []
 
     for s in series:
         if isinstance(s, ComparisonSeries):
-            asset_ids.append(s.asset_id)
-            # Extract close prices from PriceObservation list
+            resolved_ids.append(s.asset_id)
             close_values.append([obs.close for obs in s.series])
         else:
-            # Already a list of aligned values
             close_values.append(s)
 
     if len(close_values) < 2:
         raise ValueError("At least 2 series are required for correlation.")
 
     n = len(close_values)
+    final_ids = (
+        list(asset_ids)
+        if asset_ids is not None
+        else (resolved_ids if len(resolved_ids) == n else [f"asset_{i}" for i in range(n)])
+    )
 
     # Compute simple returns for each series
-    all_returns: list[list[float | None]] = []
-    for closes in close_values:
-        all_returns.append(_compute_returns_from_prices(closes))
+    all_returns: list[list[float | None]] = [
+        _extract_aligned_returns(closes) for closes in close_values
+    ]
 
     # Build the correlation matrix
     entries: list[list[float | None]] = [[None] * n for _ in range(n)]
@@ -72,24 +78,26 @@ def compute_return_correlation(
                 entries[i][j] = corr
                 entries[j][i] = corr
 
-    if asset_ids:
-        return PairwiseCorrelationMatrix(asset_ids=asset_ids, entries=entries)
-    else:
-        return PairwiseCorrelationMatrix(
-            asset_ids=[f"asset_{i}" for i in range(n)],
-            entries=entries,
-        )
+    return PairwiseCorrelationMatrix(asset_ids=final_ids, entries=entries)
 
 
 def compute_rolling_correlation(
     *series: ComparisonSeries | list[float | None],
     window: int = 20,
+    asset_ids: list[str] | None = None,
+    dates: list[str] | None = None,
 ) -> RollingCorrelationSeries:
     """Compute pairwise rolling Pearson correlation on aligned simple returns.
+
+    Enforces strict full-window warmup: indices ``0 .. window - 1`` emit
+    all-``None`` matrices (first valid matrix is at index ``window``, which
+    covers the first ``window`` returns ``r[1 .. window]``).
 
     Args:
         *series: Two or more series (``ComparisonSeries`` or ``list[float | None]``).
         window: Rolling window size (must be ``>= 2``).
+        asset_ids: Optional explicit asset IDs corresponding to *series*.
+        dates: Optional aligned trading dates corresponding to the series values.
 
     Returns:
         ``RollingCorrelationSeries`` with per-date correlation matrices.
@@ -102,12 +110,15 @@ def compute_rolling_correlation(
 
     # Normalize inputs
     close_values: list[list[float | None]] = []
-    asset_ids: list[str] = []
+    resolved_ids: list[str] = []
+    resolved_dates: list[str] | None = None
 
     for s in series:
         if isinstance(s, ComparisonSeries):
-            asset_ids.append(s.asset_id)
+            resolved_ids.append(s.asset_id)
             close_values.append([obs.close for obs in s.series])
+            if resolved_dates is None:
+                resolved_dates = [obs.trading_date for obs in s.series]
         else:
             close_values.append(s)
 
@@ -115,27 +126,40 @@ def compute_rolling_correlation(
         raise ValueError("At least 2 series are required for rolling correlation.")
 
     n_assets = len(close_values)
-    n_dates = len(close_values[0])
+    n_dates = min(len(c) for c in close_values)
+    final_ids = (
+        list(asset_ids)
+        if asset_ids is not None
+        else (
+            resolved_ids
+            if len(resolved_ids) == n_assets
+            else [f"asset_{i}" for i in range(n_assets)]
+        )
+    )
+
+    if dates is not None:
+        final_dates = list(dates[:n_dates])
+    elif resolved_dates is not None and len(resolved_dates) >= n_dates:
+        final_dates = list(resolved_dates[:n_dates])
+    else:
+        final_dates = [f"date_{i}" for i in range(n_dates)]
 
     # Compute returns for each series
-    all_returns: list[list[float | None]] = []
-    for closes in close_values:
-        all_returns.append(_compute_returns_from_prices(closes))
+    all_returns: list[list[float | None]] = [
+        _extract_aligned_returns(closes[:n_dates]) for closes in close_values
+    ]
 
-    dates = [f"date_{i}" for i in range(n_dates)]
-
-    # Compute rolling correlation at each date
-    entries_per_date: list[list[float | None]] = []
+    # Compute rolling correlation at each date (strict full-window warmup)
+    entries_per_date: list[list[list[float | None]]] = []
 
     for t in range(n_dates):
-        window_start = max(0, t - window + 1)
+        if t < window:
+            entries_per_date.append([[None] * n_assets for _ in range(n_assets)])
+            continue
 
-        # Extract window sub-arrays
-        window_rets: list[list[float | None]] = []
-        for i in range(n_assets):
-            window_rets.append(all_returns[i][window_start : t + 1])
+        window_start = t - window + 1
+        window_rets = [all_returns[i][window_start : t + 1] for i in range(n_assets)]
 
-        # Build the correlation matrix for this window
         window_matrix: list[list[float | None]] = [[None] * n_assets for _ in range(n_assets)]
         for i in range(n_assets):
             for j in range(n_assets):
@@ -148,18 +172,11 @@ def compute_rolling_correlation(
 
         entries_per_date.append(window_matrix)
 
-    if asset_ids:
-        return RollingCorrelationSeries(
-            dates=dates,
-            asset_ids=asset_ids,
-            entries=entries_per_date,
-        )
-    else:
-        return RollingCorrelationSeries(
-            dates=dates,
-            asset_ids=[f"asset_{i}" for i in range(n_assets)],
-            entries=entries_per_date,
-        )
+    return RollingCorrelationSeries(
+        dates=final_dates,
+        asset_ids=final_ids,
+        entries=entries_per_date,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -168,27 +185,8 @@ def compute_rolling_correlation(
 
 
 def _compute_returns_from_prices(prices: list[float | None]) -> list[float | None]:
-    """Compute simple returns from a list of close prices.
-
-    Returns [None] + [returns] where None indicates no prior price.
-    """
-    if len(prices) == 0:
-        return []
-
-    returns_list: list[float | None] = [None]
-
-    for t in range(1, len(prices)):
-        curr = prices[t]
-        prev = prices[t - 1]
-
-        if curr is None or prev is None:
-            returns_list.append(None)
-        elif prev <= 0 or curr <= 0:
-            returns_list.append(None)
-        else:
-            returns_list.append((curr / prev) - 1.0)
-
-    return returns_list
+    """Compute simple returns from a list of close prices."""
+    return _extract_aligned_returns(prices)
 
 
 def _extract_valid_pairs(
@@ -252,7 +250,7 @@ def _pearson_correlation(
     if denominator == 0.0:
         return None
 
-    return numerator / denominator
+    return max(-1.0, min(1.0, numerator / denominator))
 
 
 def _compute_self_correlation(

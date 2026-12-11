@@ -11,23 +11,10 @@ from market_visualizer.api.schemas import (
     PaginatedAssets,
 )
 from market_visualizer.application import asset_service, ohlcv_service
-from market_visualizer.exceptions import ErrorDetails, map_error
+from market_visualizer.exceptions import ErrorDetails, map_error, status_for_error
 from market_visualizer.settings import settings
 
 router = APIRouter(prefix="/api/v1", tags=["assets"])
-
-# Mapping of domain error codes to HTTP status codes (API_CONTRACTS.md §5)
-_ERROR_TO_STATUS: dict[str, int] = {
-    "DATASET_NOT_FOUND": 404,
-    "ASSET_NOT_FOUND": 404,
-    "SNAPSHOT_RESOLUTION_ERROR": 404,
-    "INVALID_DATE_RANGE": 422,
-    "DATA_ACCESS_ERROR": 503,
-    "DUCKDB_ERROR": 500,
-    "INTERNAL_ERROR": 500,
-    "BAD_REQUEST": 400,
-    "VALIDATION_ERROR": 422,
-}
 
 
 def _error_response(error: ErrorDetails, status_code: int = 500) -> dict:
@@ -37,7 +24,7 @@ def _error_response(error: ErrorDetails, status_code: int = 500) -> dict:
 
 def _status_for_error(error: ErrorDetails) -> int:
     """Return the HTTP status code for a domain error."""
-    return _ERROR_TO_STATUS.get(error.code, 500)
+    return status_for_error(error)
 
 
 @router.get(
@@ -115,7 +102,10 @@ async def list_assets_endpoint(
         )
     except Exception as exc:
         error = map_error(exc)
-        raise HTTPException(status_code=500, detail=_error_response(error))
+        raise HTTPException(
+            status_code=status_for_error(error),
+            detail=_error_response(error),
+        )
 
     if "error" in result and result["error"] == "DATASET_NOT_FOUND":
         not_found = ErrorDetails(
@@ -152,8 +142,8 @@ async def get_ohlcv_endpoint(
     max_rows: int | None = Query(
         None,
         ge=1,
-        le=100_000,
-        description="Maximum row limit.",
+        le=20_000,
+        description="Maximum row limit (max 20,000).",
     ),
 ) -> OHLCVResponse:
     """Return OHLCV bars for an asset with metadata."""

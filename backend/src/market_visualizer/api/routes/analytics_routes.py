@@ -11,35 +11,32 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import Field
 
-from market_visualizer.analytics.indicators import ema, sma
-from market_visualizer.analytics.models import PriceObservation
-from market_visualizer.application.ohlcv_service import get_ohlcv
-from market_visualizer.exceptions import ErrorDetails, map_error
-from market_visualizer.settings import settings
-from market_visualizer.workspaces.models import DatePreset, OverlayType
+from market_visualizer.api.schemas import OHLCVResponse
+from market_visualizer.application.analytics_service import compute_ohlcv_indicators
+from market_visualizer.exceptions import ErrorDetails, map_error, status_for_error
 
 router = APIRouter(prefix="/api/v1", tags=["analytics"])
 
 
-def _error_response(error: ErrorDetails, status_code: int = 500) -> dict:
+class OHLCVIndicatorResponse(OHLCVResponse):
+    """OHLCV response extended with aligned indicator overlay series."""
+
+    overlays: dict[str, list[float | None]] = Field(
+        default_factory=dict,
+        description="Map of overlay key (e.g. 'sma_20', 'ema_50') to aligned values.",
+    )
+
+
+def _error_response(error: ErrorDetails) -> dict:
     """Build the standard error envelope."""
     return {"error": error.model_dump()}
 
 
-def _build_observations(
-    bars: list[dict[str, Any]],
-) -> list[PriceObservation]:
-    """Build PriceObservation list from OHLCV bars."""
-    return [
-        PriceObservation(trading_date=bar["trading_date"], close=bar["close"])
-        for bar in bars
-    ]
-
-
 @router.post(
     "/analytics/indicators",
-    response_model=dict,
+    response_model=OHLCVIndicatorResponse,
     summary="Compute indicators (SMA/EMA) for an asset",
 )
 async def indicators_endpoint(
@@ -49,16 +46,15 @@ async def indicators_endpoint(
     end_date: str | None = Query(None, description="End date (YYYY-MM-DD)."),
     overlays: str = Query(
         ...,
-        description="JSON array of overlay specs: [{\"type\": \"sma\"|\"ema\", \"window\": int}].",
+        description='JSON array of overlay specs: [{"type": "sma"|"ema", "window": int}].',
     ),
-):
+) -> OHLCVIndicatorResponse:
     """Compute SMA/EMA overlays for a given asset and date range.
 
     Returns the OHLCV bars plus computed overlay values aligned to the same dates.
     """
-    # Parse overlay specs
     try:
-        overlay_specs: list[dict[str, Any]] = json.loads(overlays)
+        parsed: Any = json.loads(overlays)
     except json.JSONDecodeError as exc:
         raise HTTPException(
             status_code=422,
@@ -70,20 +66,44 @@ async def indicators_endpoint(
             ),
         )
 
-    # Validate overlay specs
-    for spec in overlay_specs:
-        if spec.get("type") not in ("sma", "ema"):
+    if not isinstance(parsed, list):
+        raise HTTPException(
+            status_code=422,
+            detail=_error_response(
+                ErrorDetails(
+                    code="VALIDATION_ERROR",
+                    message="overlays must be a JSON array of overlay specs.",
+                )
+            ),
+        )
+
+    overlay_specs: list[dict[str, Any]] = []
+    for spec in parsed:
+        if not isinstance(spec, dict):
             raise HTTPException(
                 status_code=422,
                 detail=_error_response(
                     ErrorDetails(
                         code="VALIDATION_ERROR",
-                        message=f"Unsupported overlay type: {spec.get('type')!r}. Must be 'sma' or 'ema'.",
+                        message="Each overlay spec must be a JSON object.",
+                    )
+                ),
+            )
+        overlay_type = spec.get("type")
+        if overlay_type not in ("sma", "ema"):
+            raise HTTPException(
+                status_code=422,
+                detail=_error_response(
+                    ErrorDetails(
+                        code="VALIDATION_ERROR",
+                        message=(
+                            f"Unsupported overlay type: {overlay_type!r}. Must be 'sma' or 'ema'."
+                        ),
                     )
                 ),
             )
         window = spec.get("window")
-        if not isinstance(window, int) or window < 1:
+        if isinstance(window, bool) or not isinstance(window, int) or window < 1:
             raise HTTPException(
                 status_code=422,
                 detail=_error_response(
@@ -93,47 +113,21 @@ async def indicators_endpoint(
                     )
                 ),
             )
+        overlay_specs.append({"type": overlay_type, "window": window})
 
-    # Fetch OHLCV data
     try:
-        ohlcv_result = get_ohlcv(
+        result = compute_ohlcv_indicators(
             asset_id=asset_id,
+            overlay_specs=overlay_specs,
             dataset_id=dataset_id,
             start_date=start_date,
             end_date=end_date,
         )
     except Exception as exc:
         error = map_error(exc)
-        raise HTTPException(status_code=500, detail=_error_response(error))
+        raise HTTPException(
+            status_code=status_for_error(error),
+            detail=_error_response(error),
+        )
 
-    bars = ohlcv_result["bars"]
-    if not bars:
-        return {
-            **ohlcv_result,
-            "overlays": {},
-        }
-
-    # Build PriceObservations
-    observations = _build_observations(bars)
-
-    # Compute overlays
-    overlay_values: dict[str, list[float | None]] = {}
-    for spec in overlay_specs:
-        overlay_type = OverlayType(spec["type"])
-        window = spec["window"]
-
-        if overlay_type == OverlayType.SMA:
-            result = sma(observations, window=window)
-            key = f"sma_{window}"
-        elif overlay_type == OverlayType.EMA:
-            result = ema(observations, window=window)
-            key = f"ema_{window}"
-        else:
-            continue
-
-        overlay_values[key] = result.values
-
-    return {
-        **ohlcv_result,
-        "overlays": overlay_values,
-    }
+    return OHLCVIndicatorResponse(**result)

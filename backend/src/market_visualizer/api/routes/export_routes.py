@@ -12,7 +12,7 @@ from fastapi.responses import Response
 
 from market_visualizer.application import export_service
 from market_visualizer.application.export_service import ExportResult, ExportValidationError
-from market_visualizer.exceptions import ErrorDetails, map_error
+from market_visualizer.exceptions import ErrorDetails, map_error, status_for_error
 
 router = APIRouter(prefix="/api/v1", tags=["export"])
 
@@ -25,18 +25,15 @@ def _fail(status_code: int, error: ErrorDetails) -> HTTPException:
 
 
 def _map_exception(exc: Exception) -> HTTPException:
-    from market_visualizer.api.routes.assets_routes import _status_for_error
-
     if isinstance(exc, ExportValidationError):
         return _fail(
             422,
             ErrorDetails(code="VALIDATION_ERROR", message=str(exc), details=exc.details),
         )
     if isinstance(exc, ValueError):
-        # Comparison-engine input errors (e.g. incompatible series).
-        return _fail(400, ErrorDetails(code="INVALID_COMPARISON", message=str(exc)))
+        return _fail(422, ErrorDetails(code="VALIDATION_ERROR", message=str(exc)))
     error = map_error(exc)
-    return _fail(_status_for_error(error), error)
+    return _fail(status_for_error(error), error)
 
 
 def _to_response(result: ExportResult) -> Response:

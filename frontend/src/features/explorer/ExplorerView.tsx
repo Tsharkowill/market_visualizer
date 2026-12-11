@@ -95,8 +95,11 @@ export function ExplorerView() {
   }, [])
 
   // ── Fetch assets ──────────────────────────────────────────────────────────
+  const requestIdRef = useRef(0)
+
   const fetchAssets = useCallback(async (page: number) => {
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+    const requestId = ++requestIdRef.current
     if (page !== 0) {
       // For page navigation (not initial search), show loading
       setViewState((prev) => ({ ...prev, isLoading: true, page }))
@@ -116,15 +119,23 @@ export function ExplorerView() {
         tag_slugs: activeTagSlugs.length > 0 ? activeTagSlugs.join(',') : undefined,
         collection_id: activeCollectionId,
       })
-      if (!isMountedRef.current) return
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return
       setViewState((prev) => {
         const total = typeof resp.pagination?.total === 'number'
           ? resp.pagination.total
           : resp.assets.length
-        const hasMore = (page + 1) * PAGE_SIZE < (total || Infinity)
+        const hasMore =
+          typeof resp.pagination?.has_more === 'boolean'
+            ? resp.pagination.has_more
+            : (page + 1) * PAGE_SIZE < total
+        let nextAssets = resp.assets
+        if (page !== 0) {
+          const seen = new Set(prev.assets.map((a) => a.asset_id))
+          nextAssets = [...prev.assets, ...resp.assets.filter((a) => !seen.has(a.asset_id))]
+        }
         return {
           ...prev,
-          assets: page === 0 ? resp.assets : [...prev.assets, ...resp.assets],
+          assets: nextAssets,
           total,
           hasMore,
           isLoading: false,
@@ -132,7 +143,7 @@ export function ExplorerView() {
         }
       })
     } catch (err) {
-      if (!isMountedRef.current) return
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return
       setViewState((prev) => ({
         ...prev,
         isLoading: false,
@@ -165,7 +176,7 @@ export function ExplorerView() {
     setViewState((prev) => ({ ...prev, selectedAssets: new Set() }))
   }, [])
 
-  // ── Tag creation ──────────────────────────────────────────────────────────
+  // ── Tag creation & assignment ─────────────────────────────────────────────
   const handleCreateTag = useCallback(
     async (name: string, assetId: string) => {
       const tag = await createTag(name)
@@ -173,6 +184,14 @@ export function ExplorerView() {
       // Refresh tags and asset list
       const tags = await fetchTags()
       setAllTags(tags)
+      fetchAssets(0)
+    },
+    [fetchAssets],
+  )
+
+  const handleAssignExistingTag = useCallback(
+    async (tagId: string, assetId: string) => {
+      await assignTagToAsset(assetId, tagId)
       fetchAssets(0)
     },
     [fetchAssets],
@@ -350,7 +369,8 @@ export function ExplorerView() {
       {/* Results count */}
       {!viewState.isLoading && viewState.assets.length > 0 && (
         <div style={{ fontSize: 12, color: '#64748b' }}>
-          Showing {viewState.assets.length}{viewState.hasMore ? ' of 200+ assets (use filters to narrow)' : ' assets'}
+          Showing {viewState.assets.length}
+          {viewState.hasMore ? ` of ${viewState.total} assets (use filters to narrow)` : ' assets'}
         </div>
       )}
 
@@ -402,7 +422,9 @@ export function ExplorerView() {
         open={tagDialog.open}
         onClose={() => setTagDialog({ open: false, assetId: null })}
         assetId={tagDialog.assetId}
+        existingTags={allTags}
         onCreate={handleCreateTag}
+        onAssignExisting={handleAssignExistingTag}
       />
       <AddToCollectionDialog
         open={collectionDialog.open}

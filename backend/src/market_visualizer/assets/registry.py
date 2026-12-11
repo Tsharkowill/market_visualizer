@@ -94,7 +94,7 @@ def _upsert_asset(
     conn: sqlite3.Connection,
     asset: AssetInfo,
 ) -> None:
-    """Insert or update an asset record, preserving existing data on re-sync."""
+    """Insert or update an asset record, preserving existing manual metadata on re-sync."""
     conn.execute(
         """
         INSERT INTO assets (
@@ -104,10 +104,10 @@ def _upsert_asset(
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
-            display_name = excluded.display_name,
-            primary_exchange = COALESCE(excluded.primary_exchange, assets.primary_exchange),
-            currency = COALESCE(excluded.currency, assets.currency),
-            country = COALESCE(excluded.country, assets.country),
+            display_name = assets.display_name,
+            primary_exchange = COALESCE(assets.primary_exchange, excluded.primary_exchange),
+            currency = COALESCE(assets.currency, excluded.currency),
+            country = COALESCE(assets.country, excluded.country),
             updated_at = excluded.updated_at
         """,
         (
@@ -263,6 +263,31 @@ def resolve_provider_symbol(
     return row[0] if row is not None else None
 
 
+def resolve_canonical_to_provider(
+    conn: sqlite3.Connection,
+    asset_id: str,
+    dataset_id: str,
+) -> tuple[str, str, bool] | None:
+    """Resolve a canonical ``asset_id`` to ``(provider, provider_symbol, is_active)``.
+
+    Prefers an active mapping when multiple exist. Returns ``None`` if no mapping
+    exists in ``asset_provider_mappings``.
+    """
+    row = conn.execute(
+        """
+        SELECT provider, provider_symbol, is_active
+        FROM asset_provider_mappings
+        WHERE asset_id = ? AND dataset_id = ?
+        ORDER BY is_active DESC, updated_at DESC
+        LIMIT 1
+        """,
+        (asset_id, dataset_id),
+    ).fetchone()
+    if row is None:
+        return None
+    return (row[0], row[1], bool(row[2]))
+
+
 def sync_from_discovery(
     conn: sqlite3.Connection,
     discovery_result: DatasetDiscoveryResult,
@@ -272,8 +297,7 @@ def sync_from_discovery(
 
     Scans the discovery result and creates canonical assets + provider
     mappings.  On re-sync, existing records are updated without clobbering
-    user-assigned data (the assets table has no user metadata columns yet;
-    future MV-013 classifications/tags will use separate tables).
+    user-assigned data or higher-fidelity enriched provider classifications.
 
     Args:
         conn: Active SQLite connection (with FK + WAL enabled).
@@ -291,69 +315,88 @@ def sync_from_discovery(
     new_count = 0
     now = _now_iso()
 
-    for asset_id, ticker_info in discovery_result.assets.items():
-        if ticker_info.status != TickerStatus.VALID:
-            continue
+    try:
+        for asset_id, ticker_info in discovery_result.assets.items():
+            if ticker_info.status != TickerStatus.VALID:
+                continue
 
-        # Derive classification from the provider symbol
-        classification = _classify_provider_symbol(ticker_info.provider_symbol, default_currency)
-
-        asset = AssetInfo(
-            id=asset_id,
-            display_name=ticker_info.provider_symbol,
-            asset_type="equity",
-            primary_exchange=classification.get("primary_exchange"),
-            currency=classification.get("currency"),
-            country=classification.get("country"),
-            created_at=now,
-            updated_at=now,
-        )
-
-        # Upsert the asset
-        existing = lookup_asset(conn, asset_id)
-        if existing is None:
-            new_count += 1
-        _upsert_asset(conn, asset)
-
-        # Upsert the provider mapping
-        mapping = AssetProviderMapping(
-            provider="yfinance",
-            provider_symbol=ticker_info.provider_symbol,
-            dataset_id=dataset_id,
-            asset_id=asset_id,
-            is_active=True,
-            created_at=now,
-            updated_at=now,
-        )
-        _upsert_mapping(conn, mapping)
-
-    # Auto-populate provider classifications from suffix rules
-    now = _now_iso()
-    for asset_id, ticker_info in discovery_result.assets.items():
-        if ticker_info.status != TickerStatus.VALID:
-            continue
-        classification = _classify_provider_symbol(ticker_info.provider_symbol, default_currency)
-        for scheme, value in classification.items():
-            provenance = (
-                "symbol_suffix_rule"
-                if ticker_info.provider_symbol.endswith(tuple(_PROVIDER_SUFFIX_RULES.keys()))
-                else "inferred_unsuffixed_yfinance"
-            )
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO provider_classifications
-                    (asset_id, scheme, value, provider, provenance, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    asset_id,
-                    scheme,
-                    value,
-                    "yfinance",
-                    provenance,
-                    now,
-                ),
+            # Derive classification from the provider symbol
+            classification = _classify_provider_symbol(
+                ticker_info.provider_symbol, default_currency
             )
 
-    conn.commit()
+            asset = AssetInfo(
+                id=asset_id,
+                display_name=ticker_info.provider_symbol,
+                asset_type="equity",
+                primary_exchange=classification.get("primary_exchange"),
+                currency=classification.get("currency"),
+                country=classification.get("country"),
+                created_at=now,
+                updated_at=now,
+            )
+
+            # Upsert the asset
+            existing = lookup_asset(conn, asset_id)
+            if existing is None:
+                new_count += 1
+            _upsert_asset(conn, asset)
+
+            # Upsert the provider mapping
+            mapping = AssetProviderMapping(
+                provider="yfinance",
+                provider_symbol=ticker_info.provider_symbol,
+                dataset_id=dataset_id,
+                asset_id=asset_id,
+                is_active=True,
+                created_at=now,
+                updated_at=now,
+            )
+            _upsert_mapping(conn, mapping)
+
+        # Auto-populate provider classifications from suffix rules
+        now = _now_iso()
+        for asset_id, ticker_info in discovery_result.assets.items():
+            if ticker_info.status != TickerStatus.VALID:
+                continue
+            classification = _classify_provider_symbol(
+                ticker_info.provider_symbol, default_currency
+            )
+            for raw_scheme, value in classification.items():
+                if value is None:
+                    continue
+                scheme = "exchange" if raw_scheme == "primary_exchange" else raw_scheme
+                provenance = (
+                    "symbol_suffix_rule"
+                    if ticker_info.provider_symbol.endswith(tuple(_PROVIDER_SUFFIX_RULES.keys()))
+                    else "inferred_unsuffixed_yfinance"
+                )
+                conn.execute(
+                    """
+                    INSERT INTO provider_classifications
+                        (asset_id, scheme, value, provider, provenance, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(asset_id, scheme, provider) DO UPDATE SET
+                        value = excluded.value,
+                        provenance = excluded.provenance,
+                        updated_at = excluded.updated_at
+                    WHERE provider_classifications.provenance IN (
+                        'symbol_suffix_rule',
+                        'inferred_unsuffixed_yfinance'
+                    )
+                    """,
+                    (
+                        asset_id,
+                        scheme,
+                        value,
+                        "yfinance",
+                        provenance,
+                        now,
+                    ),
+                )
+
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     return new_count

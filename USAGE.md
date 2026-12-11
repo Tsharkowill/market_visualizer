@@ -25,7 +25,8 @@ Columns: `Date`, `Open`, `High`, `Low`, `Close`, `Volume`, `Dividends`, `Stock S
 | Variable | Meaning | Default |
 |---|---|---|
 | `MARKET_DATA_LAKE_PATH` | Path to the lake (read-only) | `/data/market_data` |
-| `APP_DATA_DIR` | Writable app data directory | `/data/app` |
+| `APP_DATA_DIR` | Writable app data directory (holds SQLite metadata DB) | `/data/app` |
+| `SQLITE_DB_PATH` | Optional override for SQLite metadata DB file | `${APP_DATA_DIR}/market_visualizer.db` |
 | `API_PORT` | Backend port | `8000` |
 
 Docker mode uses `MARKET_DATA_LAKE_PATH_HOST` (host path to your lake) and `FRONTEND_PORT` (default `8081`).
@@ -46,9 +47,11 @@ Terminal 1 — backend:
 ```bash
 cd backend
 uv sync --all-extras
-MARKET_DATA_LAKE_PATH=/path/to/your/market_data APP_DATA_DIR=/tmp/mv-app \
+MARKET_DATA_LAKE_PATH=/path/to/your/market_data APP_DATA_DIR=~/.local/share/market_visualizer \
   uv run uvicorn market_visualizer.main:app --host 0.0.0.0 --port 8000
 ```
+
+> Use a persistent directory for `APP_DATA_DIR` (instead of `/tmp/...`) so your workspaces, tags, and collections survive reboots.
 
 Terminal 2 — frontend:
 
@@ -60,12 +63,25 @@ npm run dev
 
 Open the URL Vite prints (normally <http://localhost:5173>); `/api` is proxied to `http://localhost:8000`.
 
-## 5. Using the chart
+## 5. Using the app
 
+The top navigation switches between three views:
+
+### Chart
 1. **Pick an asset.** Type in the *Asset* box (e.g. `AAPL`, `MSFT`, `.TO`). Search runs on the server, so any ticker in the lake can be found. Click a result to select it.
 2. **Choose a date range.** Use the **1Y / 5Y / Max** presets or the Start/End date inputs. Dates are exchange-local trading dates.
 3. **Read the context header.** It shows the asset ID, dataset ID, frequency, price adjustment (split and dividend adjusted), currency, snapshot date (the Parquet file's modified date), and bar count.
 4. **Hover the chart** to see the date and open/high/low/close/volume for that day.
+
+### Market Explorer
+- **Search & filter** assets by symbol (`q`), provider classifications (`exchange`, `currency`, `country`), custom tags (AND logic), and saved collections.
+- **Tag assets** via **+ Tag** on any row—apply an existing tag or create a new one.
+- **Build collections** by selecting rows with checkboxes and clicking **Add to collection** (add to an existing collection or create a new one).
+
+### Workspaces
+- **Create, open, rename, delete, and save** persistent workspaces backed by SQLite (workspaces store layout/config references only, never market-data rows).
+- **Configure panels** in a 1- or 2-column stack layout: add `price_time_series` panels, choose date presets (`1M`–`MAX`), reorder or remove panels, and add same-axis **SMA** / **EMA** overlays computed by the backend.
+- The last-opened workspace is automatically restored on reload.
 
 Messages you may see:
 
@@ -73,7 +89,7 @@ Messages you may see:
 - *No OHLCV data available for the selected date range.* — the asset exists but has no bars in that window; widen the range.
 - A red message such as `[ASSET_NOT_FOUND] …` — an error returned by the API (see below).
 
-## 6. API
+## 6. API & Data Export
 
 Base path `/api/v1`. Interactive docs (Swagger UI) are at `/docs` on the backend (<http://localhost:8000/docs> in dev mode).
 
@@ -81,16 +97,28 @@ Base path `/api/v1`. Interactive docs (Swagger UI) are at `/docs` on the backend
 |---|---|
 | `GET /api/v1/health` | Liveness check |
 | `GET /api/v1/datasets` / `/{dataset_id}` | Dataset metadata, availability, coverage |
-| `GET /api/v1/assets?q=&dataset_id=&limit=&offset=` | Search/list assets (paginated) |
-| `GET /api/v1/assets/{asset_id}/ohlcv?start_date=&end_date=` | Bounded daily OHLCV bars |
+| `GET /api/v1/assets` | Paginated asset search & filtering (`q`, `exchange`, `currency`, `country`, `sector`, `industry`, `tag_slugs`, `collection_id`, `limit`, `offset`) |
+| `GET /api/v1/assets/{asset_id}/ohlcv` | Bounded daily OHLCV bars (`start_date`, `end_date`, `max_rows` <= 20,000) |
+| `POST /api/v1/analytics/indicators` | Single-asset OHLCV + backend-computed SMA/EMA overlays |
+| `POST /api/v1/comparison` | Cross-asset comparison (2–10 assets, `inner`/`outer_null` alignment, `base_100`/`cumulative_return`/`raw` normalization, pairwise & rolling return correlations, currency/overlap warnings) |
+| `GET /api/v1/classifications` / `/{asset_id}` | Provenance-tracked provider classifications |
+| `GET/POST/PUT/DELETE /api/v1/tags` & `/assets/{asset_id}/tags` | Custom tag CRUD and many-to-many asset-tag assignments |
+| `GET/POST/PUT/DELETE /api/v1/collections` & `/items` & `/reorder` | Ordered saved collections / watchlists |
+| `GET/POST/PUT/DELETE /api/v1/visualization-configs` & `/workspaces` | Versioned (`schema_version: 1`) visualization configs and workspace layouts |
+| `GET /api/v1/assets/{asset_id}/ohlcv/export` | Bounded RFC 4180 CSV or Parquet export with optional indicators (`sma:20,ema:50,rsi:14,volatility:20,returns,drawdown`) |
+| `GET /api/v1/comparison/export` | Bounded tidy CSV or Parquet export for 2–10 assets |
 
-Asset IDs look like `yfinance:AAPL` (URL-encode the colon as `%3A` if needed). Errors always use:
+Asset IDs look like `yfinance:AAPL` (URL-encode the colon as `%3A` if needed). Parquet exports include `mv.*` Arrow schema metadata; CSV exports include explicit provenance columns and `X-MV-*` headers with no `#` comment lines.
+
+For direct Python access from scripts or notebooks (without starting FastAPI), see [`docs/PYTHON_ACCESS.md`](docs/PYTHON_ACCESS.md).
+
+Errors always use:
 
 ```json
 {"error": {"code": "ASSET_NOT_FOUND", "message": "...", "details": null}}
 ```
 
-Codes: `VALIDATION_ERROR`, `DATASET_NOT_FOUND`, `ASSET_NOT_FOUND`, `DATA_UNAVAILABLE`, `UNSUPPORTED_OPERATION`, `INTERNAL_ERROR`.
+Common codes: `VALIDATION_ERROR`, `INVALID_CONFIG`, `DATASET_NOT_FOUND`, `ASSET_NOT_FOUND`, `DATA_ACCESS_ERROR`, `INTERNAL_ERROR`.
 
 ## 7. Troubleshooting
 

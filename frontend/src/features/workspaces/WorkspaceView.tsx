@@ -4,7 +4,7 @@
  * to visualization configs; no market data is stored.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createVizConfig,
   createWorkspace,
@@ -38,15 +38,18 @@ function AssetPicker({ onPick, label }: { onPick: (assetId: string) => void; lab
 
   useEffect(() => {
     let cancelled = false;
-    fetchAssets({ q: q || null, limit: 50 })
-      .then((r) => {
-        if (!cancelled) setAssets(r.assets);
-      })
-      .catch(() => {
-        if (!cancelled) setAssets([]);
-      });
+    const timer = setTimeout(() => {
+      fetchAssets({ q: q || null, limit: 50 })
+        .then((r) => {
+          if (!cancelled) setAssets(r.assets);
+        })
+        .catch(() => {
+          if (!cancelled) setAssets([]);
+        });
+    }, q ? 200 : 0);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [q]);
 
@@ -94,16 +97,21 @@ export function WorkspaceView() {
     return resp.workspaces;
   }, []);
 
+  const openRequestIdRef = useRef(0);
+
   const openWorkspace = useCallback(async (id: string) => {
+    const requestId = ++openRequestIdRef.current;
     setError(null);
     setStatus(null);
     const ws = await fetchWorkspace(id);
+    if (requestId !== openRequestIdRef.current) return;
     const vizById: Record<string, VisualizationConfig> = {};
     await Promise.all(
       ws.layout.panels.map(async (p) => {
         vizById[p.visualization_id] = await fetchVizConfig(p.visualization_id);
       }),
     );
+    if (requestId !== openRequestIdRef.current) return;
     setActive(ws);
     setName(ws.name);
     setColumns(ws.layout.columns === 2 ? 2 : 1);
@@ -115,16 +123,21 @@ export function WorkspaceView() {
 
   // Initial load: restore last-opened workspace.
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       try {
         const list = await refreshList();
+        if (cancelled) return;
         const stored = getActiveWorkspaceId();
         const target = list.find((w) => w.id === stored) ?? list[0];
         if (target) await openWorkspace(target.id);
       } catch (e) {
-        fail(e);
+        if (!cancelled) fail(e);
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [refreshList, openWorkspace]);
 
   async function handleCreate(assetId: string) {
@@ -134,17 +147,23 @@ export function WorkspaceView() {
     }
     setBusy(true);
     setError(null);
+    let createdVizId: string | null = null;
     try {
       const draft = newPanelDraft(assetId, 0);
       const viz = await createVizConfig(draft.title, 'price_time_series', toVizConfig(draft));
+      createdVizId = viz.id;
       const ws = await createWorkspace(
         newName.trim(),
         toLayout([{ ...draft, visualization_id: viz.id }], 1, {}),
       );
+      createdVizId = null;
       setNewName('');
       await refreshList();
       await openWorkspace(ws.id);
     } catch (e) {
+      if (createdVizId) {
+        await deleteVizConfig(createdVizId).catch(() => {});
+      }
       fail(e);
     } finally {
       setBusy(false);
@@ -167,12 +186,18 @@ export function WorkspaceView() {
     if (!active) return;
     if (!window.confirm(`Delete workspace "${active.name}"?`)) return;
     try {
-      const vizIds = panels.map((p) => p.visualization_id).filter((v): v is string => !!v);
+      const vizIds = Array.from(
+        new Set([
+          ...panels.map((p) => p.visualization_id).filter((v): v is string => !!v),
+          ...removedVizIds,
+        ]),
+      );
       await deleteWorkspace(active.id);
-      await Promise.all(vizIds.map((v) => deleteVizConfig(v)));
       setActive(null);
       setPanels([]);
+      setRemovedVizIds([]);
       setActiveWorkspaceId(null);
+      await Promise.allSettled(vizIds.map((v) => deleteVizConfig(v)));
       const list = await refreshList();
       if (list[0]) await openWorkspace(list[0].id);
     } catch (e) {
@@ -185,8 +210,8 @@ export function WorkspaceView() {
     setBusy(true);
     setError(null);
     setStatus(null);
+    const vizIds: Record<string, string> = {};
     try {
-      const vizIds: Record<string, string> = {};
       for (const p of panels) {
         if (p.visualization_id) {
           await updateVizConfig(p.visualization_id, p.title, toVizConfig(p));
@@ -195,12 +220,22 @@ export function WorkspaceView() {
           vizIds[p.panel_id] = viz.id;
         }
       }
+      if (Object.keys(vizIds).length > 0) {
+        setPanels((ps) =>
+          ps.map((p) => (vizIds[p.panel_id] ? { ...p, visualization_id: vizIds[p.panel_id] } : p)),
+        );
+      }
       await updateWorkspace(active.id, { layout: toLayout(panels, columns, vizIds) });
       // Remove orphaned configs only after the layout no longer references them.
-      await Promise.all(removedVizIds.map((v) => deleteVizConfig(v)));
+      await Promise.allSettled(removedVizIds.map((v) => deleteVizConfig(v)));
       await openWorkspace(active.id);
       setStatus('Saved.');
     } catch (e) {
+      if (Object.keys(vizIds).length > 0) {
+        setPanels((ps) =>
+          ps.map((p) => (vizIds[p.panel_id] ? { ...p, visualization_id: vizIds[p.panel_id] } : p)),
+        );
+      }
       fail(e);
     } finally {
       setBusy(false);

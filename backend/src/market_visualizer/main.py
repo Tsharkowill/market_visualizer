@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -23,10 +24,11 @@ from market_visualizer.api.routes.datasets_routes import router as datasets_rout
 from market_visualizer.api.routes.export_routes import router as export_router
 from market_visualizer.api.routes.workspace_routes import router as workspace_router
 from market_visualizer.assets.registry import sync_from_discovery
-from market_visualizer.catalog.discovery import refresh_discovery
+from market_visualizer.catalog.discovery import get_discovery_result, refresh_discovery
+from market_visualizer.catalog.registry import get_dataset_definition
 from market_visualizer.exceptions import ErrorDetails
 from market_visualizer.settings import settings
-from market_visualizer.storage.connection import get_connection
+from market_visualizer.storage.connection import connection_scope
 from market_visualizer.storage.migrations import apply_migrations
 
 logger = logging.getLogger(__name__)
@@ -44,20 +46,19 @@ async def lifespan(app: FastAPI):
     """Application lifespan — startup/shutdown hooks."""
     # Startup: configure settings, run database migrations, and sync asset registry
     app.state.settings = settings
-    conn = get_connection(settings.sqlite_db_path)
-    apply_migrations(conn)
+    with connection_scope(settings.sqlite_db_path) as conn:
+        apply_migrations(conn)
 
-    # Sync discovered assets into the canonical registry
-    # Re-discover to ensure the cache is fresh, then upsert into SQLite
-    refresh_discovery("yfinance-eq-ohlcv", lake_root=Path(settings.market_data_lake_path))
-    from market_visualizer.catalog.discovery import get_discovery_result
+        # Sync discovered assets into the canonical registry
+        # Re-discover to ensure the cache is fresh, then upsert into SQLite
+        refresh_discovery("yfinance-eq-ohlcv", lake_root=Path(settings.market_data_lake_path))
+        discovery = get_discovery_result("yfinance-eq-ohlcv")
+        ds_def = get_dataset_definition("yfinance-eq-ohlcv")
+        default_currency = ds_def.currency if ds_def is not None else None
+        if discovery is not None:
+            new_count = sync_from_discovery(conn, discovery, default_currency=default_currency)
+            logger.info("Asset registry synced: %d new assets", new_count)
 
-    discovery = get_discovery_result("yfinance-eq-ohlcv")
-    if discovery is not None:
-        new_count = sync_from_discovery(conn, discovery)
-        logger.info("Asset registry synced: %d new assets", new_count)
-
-    conn.close()
     logger.info("SQLite migrations applied successfully")
     yield
     # Shutdown: nothing to clean up yet
@@ -84,6 +85,30 @@ app.include_router(workspace_router)
 async def health_check() -> HealthResponse:
     """Health check endpoint — confirms the API is running."""
     return HealthResponse(status="ok", version=__version__)
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_exception_handler(
+    request, exc: RequestValidationError
+) -> JSONResponse:
+    """Map FastAPI/Pydantic request validation errors to the standard error envelope."""
+    safe_details = [
+        {
+            "loc": list(err.get("loc", [])),
+            "msg": err.get("msg", "Invalid value"),
+            "type": err.get("type", "value_error"),
+        }
+        for err in exc.errors()
+    ]
+    error = ErrorDetails(
+        code="VALIDATION_ERROR",
+        message="Request validation failed.",
+        details=safe_details,
+    )
+    return JSONResponse(
+        status_code=422,
+        content={"error": error.model_dump()},
+    )
 
 
 @app.exception_handler(Exception)
