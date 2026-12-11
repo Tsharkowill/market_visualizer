@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { TimeSeriesChart } from './TimeSeriesChart';
-import type { OhlcvBar, TooltipData } from './types';
+import type { OhlcvBar, OverlaySeries, TooltipData } from './types';
 
-export type { OhlcvBar, TooltipData } from './types';
+export type { OhlcvBar, OverlaySeries, TooltipData } from './types';
 
 export interface TimeSeriesChartViewProps {
   data: OhlcvBar[];
@@ -10,9 +10,10 @@ export interface TimeSeriesChartViewProps {
   error: string | null;
   width?: number;
   height?: number;
+  overlays?: OverlaySeries[];
 }
 
-export function TimeSeriesChartView({ data, isLoading, error, width = 800, height = 400 }: TimeSeriesChartViewProps) {
+export function TimeSeriesChartView({ data, isLoading, error, width = 800, height = 400, overlays }: TimeSeriesChartViewProps) {
   const [containerWidth, setContainerWidth] = useState(width);
   const [ref, setRef] = useState<HTMLDivElement | null>(null);
 
@@ -75,6 +76,13 @@ export function TimeSeriesChartView({ data, isLoading, error, width = 800, heigh
           {tooltip.volume !== undefined && (
             <div>Vol: {tooltip.formattedVolume}</div>
           )}
+          {tooltip.overlayValues && tooltip.overlayValues.length > 0 && (
+            <div style={{ marginTop: 4, borderTop: '1px solid #334155', paddingTop: 4 }}>
+              {tooltip.overlayValues.map((ov, i) => (
+                <div key={i}>{ov}</div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -100,6 +108,7 @@ export function TimeSeriesChartView({ data, isLoading, error, width = 800, heigh
             width={containerWidth}
             height={Math.max(height - 40, 100)}
             onTooltipChange={setTooltip}
+            overlays={overlays}
           />
         ) : !error && !isLoading ? (
           <div data-testid="chart-empty" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#94a3b8' }}>

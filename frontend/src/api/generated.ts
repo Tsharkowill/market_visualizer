@@ -332,6 +332,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare multiple assets on aligned daily calendars
+         * @description Compare 2–10 assets using calendar alignment (inner or outer_null), normalization (base_100, cumulative_return, or raw), and pairwise Pearson return correlation. Supports optional rolling correlation window.
+         */
+        post: operations["compare_assets_endpoint_api_v1_comparison_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compute indicators (SMA/EMA) for an asset
+         * @description Compute SMA/EMA overlays for a given asset and date range.
+         *
+         *     Returns the OHLCV bars plus computed overlay values aligned to the same dates.
+         */
+        post: operations["indicators_endpoint_api_v1_analytics_indicators_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visualization-configs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all visualization configs
+         * @description Return a paginated list of visualization configs.
+         */
+        get: operations["list_visualization_configs_endpoint_api_v1_visualization_configs_get"];
+        put?: never;
+        /**
+         * Create a visualization config
+         * @description Create a new visualization config with validation.
+         *
+         *     Accepts a JSON string in the `config` query parameter containing the
+         *     full config dict (with schema_version, kind, etc.).
+         */
+        post: operations["create_visualization_config_endpoint_api_v1_visualization_configs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/visualization-configs/{viz_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a visualization config by id
+         * @description Look up a visualization config by its id.
+         */
+        get: operations["get_visualization_config_endpoint_api_v1_visualization_configs__viz_id__get"];
+        /**
+         * Update a visualization config
+         * @description Update a visualization config.
+         */
+        put: operations["update_visualization_config_endpoint_api_v1_visualization_configs__viz_id__put"];
+        post?: never;
+        /**
+         * Delete a visualization config
+         * @description Delete a visualization config.
+         */
+        delete: operations["delete_visualization_config_endpoint_api_v1_visualization_configs__viz_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all workspaces
+         * @description Return a paginated list of workspaces.
+         */
+        get: operations["list_workspaces_endpoint_api_v1_workspaces_get"];
+        put?: never;
+        /**
+         * Create a workspace
+         * @description Create a new workspace.
+         *
+         *     Validates layout schema_version, column/span constraints, and that
+         *     all panel visualization_ids reference existing visualization_configs.
+         */
+        post: operations["create_workspace_endpoint_api_v1_workspaces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{ws_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a workspace by id
+         * @description Look up a workspace by its id.
+         */
+        get: operations["get_workspace_endpoint_api_v1_workspaces__ws_id__get"];
+        /**
+         * Update a workspace
+         * @description Update a workspace.
+         */
+        put: operations["update_workspace_endpoint_api_v1_workspaces__ws_id__put"];
+        post?: never;
+        /**
+         * Delete a workspace
+         * @description Delete a workspace.
+         */
+        delete: operations["delete_workspace_endpoint_api_v1_workspaces__ws_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -502,6 +654,157 @@ export interface components {
             items: components["schemas"]["CollectionItem"][];
         };
         /**
+         * ComparisonRequest
+         * @description Request body for the comparison endpoint.
+         *
+         *     Attributes:
+         *         series: 2–10 assets to compare.
+         *         alignment: ``"inner"`` (intersection) or ``"outer_null"`` (union with nulls).
+         *         normalization: ``"base_100"``, ``"cumulative_return"``, or ``"raw"``.
+         *         start_date: Optional ISO ``YYYY-MM-DD`` start (inclusive).
+         *         end_date: Optional ISO ``YYYY-MM-DD`` end (inclusive).
+         *         rolling_correlation_window: Optional window size (>= 2) for rolling correlation.
+         */
+        ComparisonRequest: {
+            /**
+             * Series
+             * @description List of series to compare (2-10 assets).
+             */
+            series: components["schemas"]["ComparisonSeriesSchema"][];
+            /**
+             * Alignment
+             * @description Calendar alignment: 'inner' (intersection) or 'outer_null' (union).
+             * @default inner
+             */
+            alignment: string;
+            /**
+             * Normalization
+             * @description Normalization method: 'base_100', 'cumulative_return', or 'raw'.
+             * @default base_100
+             */
+            normalization: string;
+            /**
+             * Start Date
+             * @description Optional inclusive start date (YYYY-MM-DD).
+             */
+            start_date?: string | null;
+            /**
+             * End Date
+             * @description Optional inclusive end date (YYYY-MM-DD).
+             */
+            end_date?: string | null;
+            /**
+             * Rolling Correlation Window
+             * @description Optional rolling window size (>= 2) for correlation.
+             */
+            rolling_correlation_window?: number | null;
+        };
+        /**
+         * ComparisonResponse
+         * @description Full comparison response.
+         *
+         *     Attributes:
+         *         series_data: Normalized and aligned series.
+         *         correlation_matrix: Pairwise Pearson correlation matrix (or null).
+         *         rolling_correlation: Per-date correlation matrices (or null).
+         *         warnings: Structured warnings (currencies, overlaps, etc.).
+         *         metadata_map: Per-asset metadata grouped by asset_id.
+         *         alignment: The alignment strategy used.
+         *         normalization: The normalization method used.
+         */
+        ComparisonResponse: {
+            /**
+             * Series Data
+             * @description Normalized comparison series.
+             */
+            series_data: components["schemas"]["NormalizedSeriesSchema"][];
+            /** @description Pairwise return correlation matrix. */
+            correlation_matrix?: components["schemas"]["CorrelationMatrixSchema"] | null;
+            /** @description Rolling correlation (if window specified). */
+            rolling_correlation?: components["schemas"]["RollingCorrelationSchema"] | null;
+            /**
+             * Warnings
+             * @description Structured warnings.
+             */
+            warnings?: components["schemas"]["ComparisonWarningSchema"][];
+            /**
+             * Metadata Map
+             * @description Per-asset metadata.
+             */
+            metadata_map?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                }[];
+            };
+            /**
+             * Alignment
+             * @description Calendar alignment strategy used.
+             */
+            alignment: string;
+            /**
+             * Normalization
+             * @description Normalization method used.
+             */
+            normalization: string;
+        };
+        /**
+         * ComparisonSeriesSchema
+         * @description One asset series for comparison.
+         */
+        ComparisonSeriesSchema: {
+            /**
+             * Asset Id
+             * @description Canonical asset identifier.
+             */
+            asset_id: string;
+            /**
+             * Series
+             * @description List of price observations.
+             */
+            series: components["schemas"]["PriceObservationSchema"][];
+            /** @description Per-series metadata. */
+            metadata?: components["schemas"]["SeriesMetadataSchema"];
+        };
+        /**
+         * ComparisonWarningSchema
+         * @description A structured warning emitted during comparison.
+         */
+        ComparisonWarningSchema: {
+            /**
+             * Code
+             * @description Machine-readable warning code.
+             */
+            code: string;
+            /**
+             * Message
+             * @description Safe human-readable message.
+             */
+            message: string;
+            /**
+             * Details
+             * @description Optional structured details.
+             */
+            details?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * CorrelationMatrixSchema
+         * @description Pairwise Pearson correlation matrix on aligned simple returns.
+         */
+        CorrelationMatrixSchema: {
+            /**
+             * Asset Ids
+             * @description Asset IDs in matrix order.
+             */
+            asset_ids: string[];
+            /**
+             * Entries
+             * @description Symmetric correlation matrix (None where not computable).
+             */
+            entries: (number | null)[][];
+        };
+        /**
          * DatasetDetail
          * @description Full dataset metadata + discovery summary.
          */
@@ -654,6 +957,29 @@ export interface components {
              */
             total_assets: number;
         };
+        /**
+         * ErrorDetail
+         * @description Machine-readable error envelope.
+         */
+        ErrorDetail: {
+            /**
+             * Code
+             * @description Machine-readable error code.
+             */
+            code: string;
+            /**
+             * Message
+             * @description Safe human-readable error message.
+             */
+            message: string;
+            /**
+             * Details
+             * @description Optional additional error details.
+             */
+            details?: {
+                [key: string]: unknown;
+            } | unknown[] | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -668,6 +994,42 @@ export interface components {
             status: string;
             /** Version */
             version: string;
+        };
+        /**
+         * NormalizedSeriesSchema
+         * @description A normalized comparison series in the response.
+         */
+        NormalizedSeriesSchema: {
+            /**
+             * Asset Id
+             * @description Canonical asset identifier.
+             */
+            asset_id: string;
+            /**
+             * Values
+             * @description Normalized values (float or None).
+             */
+            values: (number | null)[];
+            /**
+             * Currency
+             * @description Currency code.
+             */
+            currency?: string | null;
+            /**
+             * Exchange
+             * @description Exchange name.
+             */
+            exchange: string;
+            /**
+             * Snapshot Date
+             * @description Snapshot date.
+             */
+            snapshot_date: string;
+            /**
+             * Trading Dates
+             * @description Aligned trading dates (same length as values).
+             */
+            trading_dates: string[];
         };
         /**
          * OHLCVBar
@@ -815,6 +1177,63 @@ export interface components {
             };
         };
         /**
+         * Panel
+         * @description A single panel inside a workspace layout.
+         */
+        Panel: {
+            /** Panel Id */
+            panel_id: string;
+            /** Visualization Id */
+            visualization_id: string;
+            /** Order */
+            order: number;
+            /** Span */
+            span: number;
+            /**
+             * Config
+             * @description Panel configuration (asset, date range, overlays, etc.).
+             */
+            config?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * PriceObservationSchema
+         * @description A single price observation for a comparison series.
+         */
+        PriceObservationSchema: {
+            /**
+             * Trading Date
+             * @description Exchange-local trading date (YYYY-MM-DD).
+             */
+            trading_date: string;
+            /**
+             * Close
+             * @description Closing price.
+             */
+            close: number;
+            /**
+             * Open
+             * @description Opening price (optional).
+             */
+            open?: number | null;
+            /**
+             * High
+             * @description Highest price (optional).
+             */
+            high?: number | null;
+            /**
+             * Low
+             * @description Lowest price (optional).
+             */
+            low?: number | null;
+            /**
+             * Volume
+             * @description Volume (optional).
+             */
+            volume?: number | null;
+        };
+        /**
          * ProviderClassification
          * @description A provenance-tracked provider classification for an asset.
          *
@@ -839,6 +1258,68 @@ export interface components {
             provenance: string;
             /** Updated At */
             updated_at: string;
+        };
+        /**
+         * RollingCorrelationSchema
+         * @description Rolling pairwise Pearson correlation over time.
+         */
+        RollingCorrelationSchema: {
+            /**
+             * Dates
+             * @description Trading dates for each window.
+             */
+            dates: string[];
+            /**
+             * Asset Ids
+             * @description Asset IDs in matrix order.
+             */
+            asset_ids: string[];
+            /**
+             * Entries
+             * @description Per-date correlation matrices.
+             */
+            entries: (number | null)[][][];
+        };
+        /**
+         * SeriesMetadataSchema
+         * @description Per-series metadata for comparison.
+         */
+        SeriesMetadataSchema: {
+            /**
+             * Currency
+             * @description Currency code (e.g. 'USD', 'CAD').
+             */
+            currency?: string | null;
+            /**
+             * Exchange
+             * @description Exchange name (e.g. 'NYSE', 'TSX').
+             * @default
+             */
+            exchange: string;
+            /**
+             * Snapshot Date
+             * @description Snapshot date (YYYY-MM-DD).
+             * @default
+             */
+            snapshot_date: string;
+            /**
+             * Dataset Id
+             * @description Dataset identifier.
+             * @default yfinance-eq-ohlcv
+             */
+            dataset_id: string;
+            /**
+             * Frequency
+             * @description Observation frequency.
+             * @default 1d
+             */
+            frequency: string;
+            /**
+             * Price Adjustment
+             * @description Price adjustment type.
+             * @default split_and_dividend_adjusted
+             */
+            price_adjustment: string;
         };
         /**
          * Tag
@@ -914,6 +1395,55 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WorkspaceCreate
+         * @description Request body for creating a workspace.
+         */
+        WorkspaceCreate: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            layout: components["schemas"]["WorkspaceLayout"];
+        };
+        /**
+         * WorkspaceLayout
+         * @description Workspace layout with ordered panels in 1- or 2-column stack.
+         */
+        WorkspaceLayout: {
+            /**
+             * Schema Version
+             * @description Schema version — must be 1.
+             */
+            schema_version: number;
+            /**
+             * Type
+             * @default stack
+             */
+            type: string;
+            /** Columns */
+            columns: number;
+            /** Panels */
+            panels: components["schemas"]["Panel"][];
+        };
+        /**
+         * WorkspaceUpdate
+         * @description Request body for updating a workspace.
+         */
+        WorkspaceUpdate: {
+            /**
+             * Name
+             * @description New name.
+             */
+            name?: string | null;
+            /**
+             * Description
+             * @description New description.
+             */
+            description?: string | null;
+            /** @description New layout (optional). */
+            layout?: components["schemas"]["WorkspaceLayout"] | null;
         };
     };
     responses: never;
@@ -1652,6 +2182,426 @@ export interface operations {
                         [key: string]: unknown;
                     };
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_assets_endpoint_api_v1_comparison_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonResponse"];
+                };
+            };
+            /** @description Bad request (invalid input). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+            /** @description Validation error (malformed series). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDetail"];
+                };
+            };
+        };
+    };
+    indicators_endpoint_api_v1_analytics_indicators_post: {
+        parameters: {
+            query: {
+                /** @description Canonical asset ID (e.g. yfinance:AAPL). */
+                asset_id: string;
+                /** @description Dataset ID. */
+                dataset_id?: string;
+                /** @description Start date (YYYY-MM-DD). */
+                start_date?: string | null;
+                /** @description End date (YYYY-MM-DD). */
+                end_date?: string | null;
+                /** @description JSON array of overlay specs: [{"type": "sma"|"ema", "window": int}]. */
+                overlays: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_visualization_configs_endpoint_api_v1_visualization_configs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_visualization_config_endpoint_api_v1_visualization_configs_post: {
+        parameters: {
+            query: {
+                /** @description Human-readable title. */
+                title: string;
+                /** @description Discriminator: 'price_time_series' or 'asset_comparison'. */
+                kind: string;
+                /** @description JSON-serialized visualization config body. */
+                config: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_visualization_config_endpoint_api_v1_visualization_configs__viz_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                viz_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_visualization_config_endpoint_api_v1_visualization_configs__viz_id__put: {
+        parameters: {
+            query?: {
+                /** @description New title. */
+                title?: string | null;
+                /** @description New JSON-serialized config body. */
+                config?: string | null;
+            };
+            header?: never;
+            path: {
+                viz_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_visualization_config_endpoint_api_v1_visualization_configs__viz_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                viz_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_workspaces_endpoint_api_v1_workspaces_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_workspace_endpoint_api_v1_workspaces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_workspace_endpoint_api_v1_workspaces__ws_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_workspace_endpoint_api_v1_workspaces__ws_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_workspace_endpoint_api_v1_workspaces__ws_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ws_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

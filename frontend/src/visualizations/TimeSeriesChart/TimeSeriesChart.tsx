@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as d3 from 'd3';
-import type { OhlcvBar, TooltipData } from './types';
+import type { OhlcvBar, OverlaySeries, TooltipData } from './types';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -43,9 +43,10 @@ interface TimeSeriesChartInnerProps {
   width: number;
   height: number;
   onTooltipChange: (tooltip: TooltipData | null) => void;
+  overlays?: OverlaySeries[];
 }
 
-export function TimeSeriesChart({ data, width, height, onTooltipChange }: TimeSeriesChartInnerProps) {
+export function TimeSeriesChart({ data, width, height, onTooltipChange, overlays }: TimeSeriesChartInnerProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -78,11 +79,19 @@ export function TimeSeriesChart({ data, width, height, onTooltipChange }: TimeSe
       .domain([startDate, endDate])
       .range([0, innerWidth]);
 
+    // Expand y-domain to include overlay values
+    const allCloseValues = data.map((d) => d.close);
+    const allOverlayValues =
+      overlays
+        ?.flatMap((o) => o.values.map((v) => v.value))
+        .filter((v): v is number => v !== null) ?? [];
+    const allValues = [...allCloseValues, ...allOverlayValues];
+
     const yScale = d3
       .scaleLinear()
       .domain([
-        d3.min(data, (d) => d.close) ?? 0,
-        d3.max(data, (d) => d.close) ?? 0,
+        d3.min(allValues) ?? 0,
+        d3.max(allValues) ?? 0,
       ])
       .nice()
       .range([innerHeight, 0]);
@@ -120,6 +129,46 @@ export function TimeSeriesChart({ data, width, height, onTooltipChange }: TimeSe
       .attr('stroke', '#3b82f6')
       .attr('stroke-width', 2)
       .attr('d', line);
+
+    // ── Build overlay date map (shared for rendering + tooltip) ──
+    const overlayDateMap = new Map<string, Map<string, number | null>>();
+    for (const series of overlays ?? []) {
+      const dateMap = new Map<string, number | null>();
+      for (const v of series.values) {
+        dateMap.set(v.trading_date, v.value);
+      }
+      overlayDateMap.set(series.key, dateMap);
+    }
+
+    // ── Overlay Lines (SMA/EMA) ──
+    for (const series of overlays ?? []) {
+      const overlayData = data
+        .filter((d) => {
+          const dateMap = overlayDateMap.get(series.key);
+          return dateMap?.get(d.trading_date) !== undefined;
+        })
+        .map((d) => ({
+          ...d,
+          _overlayValue: overlayDateMap.get(series.key)!.get(d.trading_date) ?? null,
+        }));
+
+      const overlayLine = d3
+        .line<(typeof overlayData)[0]>()
+        .x((d) => xScale(parseLocalDate(d.trading_date)))
+        .y((d) => yScale(d._overlayValue ?? 0))
+        .defined((d) => d._overlayValue !== null)
+        .curve(d3.curveMonotoneX);
+
+      svg
+        .append('path')
+        .datum(overlayData)
+        .attr('transform', `translate(${MARGIN.left},${MARGIN.top})`)
+        .attr('fill', 'none')
+        .attr('stroke', series.color)
+        .attr('stroke-width', 1.5)
+        .attr('stroke-dasharray', series.key.startsWith('sma') ? 'none' : '4,3')
+        .attr('d', overlayLine as unknown as string);
+    }
 
     // ── Hover overlay ──
     const overlay = svg
@@ -222,6 +271,17 @@ export function TimeSeriesChart({ data, width, height, onTooltipChange }: TimeSe
         volume: d.volume,
         formattedPrice,
         formattedVolume,
+        overlayValues: overlays
+          ? overlays
+              .map((o) => {
+                const dateMap = overlayDateMap.get(o.key);
+                const value = dateMap?.get(d.trading_date);
+                return value !== undefined && value !== null
+                  ? `${o.label}: ${formatPrice(value)}`
+                  : null;
+              })
+              .filter((v): v is string => v !== null)
+          : undefined,
       };
       onTooltipChange(tooltipData);
     }
@@ -240,7 +300,7 @@ export function TimeSeriesChart({ data, width, height, onTooltipChange }: TimeSe
     };
 
     return cleanup;
-  }, [data, width, height, onTooltipChange]);
+  }, [data, width, height, onTooltipChange, overlays]);
 
   return (
     <div ref={containerRef} style={{ width, height, position: 'relative' }}>

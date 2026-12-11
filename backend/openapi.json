@@ -1378,6 +1378,685 @@
         }
       }
     },
+    "/api/v1/comparison": {
+      "post": {
+        "tags": [
+          "comparison"
+        ],
+        "summary": "Compare multiple assets on aligned daily calendars",
+        "description": "Compare 2\u201310 assets using calendar alignment (inner or outer_null), normalization (base_100, cumulative_return, or raw), and pairwise Pearson return correlation. Supports optional rolling correlation window.",
+        "operationId": "compare_assets_endpoint_api_v1_comparison_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComparisonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request (invalid input).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error (malformed series).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/indicators": {
+      "post": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Compute indicators (SMA/EMA) for an asset",
+        "description": "Compute SMA/EMA overlays for a given asset and date range.\n\nReturns the OHLCV bars plus computed overlay values aligned to the same dates.",
+        "operationId": "indicators_endpoint_api_v1_analytics_indicators_post",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Canonical asset ID (e.g. yfinance:AAPL).",
+              "title": "Asset Id"
+            },
+            "description": "Canonical asset ID (e.g. yfinance:AAPL)."
+          },
+          {
+            "name": "dataset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Dataset ID.",
+              "default": "yfinance-eq-ohlcv",
+              "title": "Dataset Id"
+            },
+            "description": "Dataset ID."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start date (YYYY-MM-DD).",
+              "title": "Start Date"
+            },
+            "description": "Start date (YYYY-MM-DD)."
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "End date (YYYY-MM-DD).",
+              "title": "End Date"
+            },
+            "description": "End date (YYYY-MM-DD)."
+          },
+          {
+            "name": "overlays",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "JSON array of overlay specs: [{\"type\": \"sma\"|\"ema\", \"window\": int}].",
+              "title": "Overlays"
+            },
+            "description": "JSON array of overlay specs: [{\"type\": \"sma\"|\"ema\", \"window\": int}]."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Indicators Endpoint Api V1 Analytics Indicators Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/visualization-configs": {
+      "get": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "List all visualization configs",
+        "description": "Return a paginated list of visualization configs.",
+        "operationId": "list_visualization_configs_endpoint_api_v1_visualization_configs_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Visualization Configs Endpoint Api V1 Visualization Configs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "Create a visualization config",
+        "description": "Create a new visualization config with validation.\n\nAccepts a JSON string in the `config` query parameter containing the\nfull config dict (with schema_version, kind, etc.).",
+        "operationId": "create_visualization_config_endpoint_api_v1_visualization_configs_post",
+        "parameters": [
+          {
+            "name": "title",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Human-readable title.",
+              "title": "Title"
+            },
+            "description": "Human-readable title."
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Discriminator: 'price_time_series' or 'asset_comparison'.",
+              "title": "Kind"
+            },
+            "description": "Discriminator: 'price_time_series' or 'asset_comparison'."
+          },
+          {
+            "name": "config",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "JSON-serialized visualization config body.",
+              "title": "Config"
+            },
+            "description": "JSON-serialized visualization config body."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/visualization-configs/{viz_id}": {
+      "get": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "Get a visualization config by id",
+        "description": "Look up a visualization config by its id.",
+        "operationId": "get_visualization_config_endpoint_api_v1_visualization_configs__viz_id__get",
+        "parameters": [
+          {
+            "name": "viz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Viz Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Visualization Config Endpoint Api V1 Visualization Configs  Viz Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "Update a visualization config",
+        "description": "Update a visualization config.",
+        "operationId": "update_visualization_config_endpoint_api_v1_visualization_configs__viz_id__put",
+        "parameters": [
+          {
+            "name": "viz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Viz Id"
+            }
+          },
+          {
+            "name": "title",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "New title.",
+              "title": "Title"
+            },
+            "description": "New title."
+          },
+          {
+            "name": "config",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "New JSON-serialized config body.",
+              "title": "Config"
+            },
+            "description": "New JSON-serialized config body."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Visualization Config Endpoint Api V1 Visualization Configs  Viz Id  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "Delete a visualization config",
+        "description": "Delete a visualization config.",
+        "operationId": "delete_visualization_config_endpoint_api_v1_visualization_configs__viz_id__delete",
+        "parameters": [
+          {
+            "name": "viz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Viz Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces": {
+      "get": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "List all workspaces",
+        "description": "Return a paginated list of workspaces.",
+        "operationId": "list_workspaces_endpoint_api_v1_workspaces_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Workspaces Endpoint Api V1 Workspaces Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "Create a workspace",
+        "description": "Create a new workspace.\n\nValidates layout schema_version, column/span constraints, and that\nall panel visualization_ids reference existing visualization_configs.",
+        "operationId": "create_workspace_endpoint_api_v1_workspaces_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{ws_id}": {
+      "get": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "Get a workspace by id",
+        "description": "Look up a workspace by its id.",
+        "operationId": "get_workspace_endpoint_api_v1_workspaces__ws_id__get",
+        "parameters": [
+          {
+            "name": "ws_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ws Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Workspace Endpoint Api V1 Workspaces  Ws Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "Update a workspace",
+        "description": "Update a workspace.",
+        "operationId": "update_workspace_endpoint_api_v1_workspaces__ws_id__put",
+        "parameters": [
+          {
+            "name": "ws_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ws Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Workspace Endpoint Api V1 Workspaces  Ws Id  Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "visualization-configs",
+          "workspaces"
+        ],
+        "summary": "Delete a workspace",
+        "description": "Delete a workspace.",
+        "operationId": "delete_workspace_endpoint_api_v1_workspaces__ws_id__delete",
+        "parameters": [
+          {
+            "name": "ws_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ws Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "summary": "Health Check",
@@ -1668,6 +2347,245 @@
         "title": "CollectionWithItems",
         "description": "A collection with its ordered items."
       },
+      "ComparisonRequest": {
+        "properties": {
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonSeriesSchema"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 2,
+            "title": "Series",
+            "description": "List of series to compare (2-10 assets)."
+          },
+          "alignment": {
+            "type": "string",
+            "title": "Alignment",
+            "description": "Calendar alignment: 'inner' (intersection) or 'outer_null' (union).",
+            "default": "inner"
+          },
+          "normalization": {
+            "type": "string",
+            "title": "Normalization",
+            "description": "Normalization method: 'base_100', 'cumulative_return', or 'raw'.",
+            "default": "base_100"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date",
+            "description": "Optional inclusive start date (YYYY-MM-DD)."
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date",
+            "description": "Optional inclusive end date (YYYY-MM-DD)."
+          },
+          "rolling_correlation_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rolling Correlation Window",
+            "description": "Optional rolling window size (>= 2) for correlation."
+          }
+        },
+        "type": "object",
+        "required": [
+          "series"
+        ],
+        "title": "ComparisonRequest",
+        "description": "Request body for the comparison endpoint.\n\nAttributes:\n    series: 2\u201310 assets to compare.\n    alignment: ``\"inner\"`` (intersection) or ``\"outer_null\"`` (union with nulls).\n    normalization: ``\"base_100\"``, ``\"cumulative_return\"``, or ``\"raw\"``.\n    start_date: Optional ISO ``YYYY-MM-DD`` start (inclusive).\n    end_date: Optional ISO ``YYYY-MM-DD`` end (inclusive).\n    rolling_correlation_window: Optional window size (>= 2) for rolling correlation."
+      },
+      "ComparisonResponse": {
+        "properties": {
+          "series_data": {
+            "items": {
+              "$ref": "#/components/schemas/NormalizedSeriesSchema"
+            },
+            "type": "array",
+            "title": "Series Data",
+            "description": "Normalized comparison series."
+          },
+          "correlation_matrix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorrelationMatrixSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pairwise return correlation matrix."
+          },
+          "rolling_correlation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RollingCorrelationSchema"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rolling correlation (if window specified)."
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ComparisonWarningSchema"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Structured warnings."
+          },
+          "metadata_map": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Metadata Map",
+            "description": "Per-asset metadata."
+          },
+          "alignment": {
+            "type": "string",
+            "title": "Alignment",
+            "description": "Calendar alignment strategy used."
+          },
+          "normalization": {
+            "type": "string",
+            "title": "Normalization",
+            "description": "Normalization method used."
+          }
+        },
+        "type": "object",
+        "required": [
+          "series_data",
+          "alignment",
+          "normalization"
+        ],
+        "title": "ComparisonResponse",
+        "description": "Full comparison response.\n\nAttributes:\n    series_data: Normalized and aligned series.\n    correlation_matrix: Pairwise Pearson correlation matrix (or null).\n    rolling_correlation: Per-date correlation matrices (or null).\n    warnings: Structured warnings (currencies, overlaps, etc.).\n    metadata_map: Per-asset metadata grouped by asset_id.\n    alignment: The alignment strategy used.\n    normalization: The normalization method used."
+      },
+      "ComparisonSeriesSchema": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id",
+            "description": "Canonical asset identifier."
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/PriceObservationSchema"
+            },
+            "type": "array",
+            "title": "Series",
+            "description": "List of price observations."
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/SeriesMetadataSchema",
+            "description": "Per-series metadata."
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "series"
+        ],
+        "title": "ComparisonSeriesSchema",
+        "description": "One asset series for comparison."
+      },
+      "ComparisonWarningSchema": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Machine-readable warning code."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Safe human-readable message."
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details",
+            "description": "Optional structured details."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ComparisonWarningSchema",
+        "description": "A structured warning emitted during comparison."
+      },
+      "CorrelationMatrixSchema": {
+        "properties": {
+          "asset_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Asset Ids",
+            "description": "Asset IDs in matrix order."
+          },
+          "entries": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Symmetric correlation matrix (None where not computable)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_ids",
+          "entries"
+        ],
+        "title": "CorrelationMatrixSchema",
+        "description": "Pairwise Pearson correlation matrix on aligned simple returns."
+      },
       "DatasetDetail": {
         "properties": {
           "dataset_id": {
@@ -1880,6 +2798,44 @@
         "title": "DatasetSummary",
         "description": "Minimal dataset info for the list endpoint."
       },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Machine-readable error code."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Safe human-readable error message."
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details",
+            "description": "Optional additional error details."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail",
+        "description": "Machine-readable error envelope."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1911,6 +2867,70 @@
         ],
         "title": "HealthResponse",
         "description": "Typed health check response."
+      },
+      "NormalizedSeriesSchema": {
+        "properties": {
+          "asset_id": {
+            "type": "string",
+            "title": "Asset Id",
+            "description": "Canonical asset identifier."
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Values",
+            "description": "Normalized values (float or None)."
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Currency code."
+          },
+          "exchange": {
+            "type": "string",
+            "title": "Exchange",
+            "description": "Exchange name."
+          },
+          "snapshot_date": {
+            "type": "string",
+            "title": "Snapshot Date",
+            "description": "Snapshot date."
+          },
+          "trading_dates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Trading Dates",
+            "description": "Aligned trading dates (same length as values)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "asset_id",
+          "values",
+          "exchange",
+          "snapshot_date",
+          "trading_dates"
+        ],
+        "title": "NormalizedSeriesSchema",
+        "description": "A normalized comparison series in the response."
       },
       "OHLCVBar": {
         "properties": {
@@ -2128,6 +3148,115 @@
         "title": "PaginatedAssets",
         "description": "Paginated asset list response."
       },
+      "Panel": {
+        "properties": {
+          "panel_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Panel Id"
+          },
+          "visualization_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Visualization Id"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Order"
+          },
+          "span": {
+            "type": "integer",
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Span"
+          },
+          "config": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Config",
+            "description": "Panel configuration (asset, date range, overlays, etc.)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "panel_id",
+          "visualization_id",
+          "order",
+          "span"
+        ],
+        "title": "Panel",
+        "description": "A single panel inside a workspace layout."
+      },
+      "PriceObservationSchema": {
+        "properties": {
+          "trading_date": {
+            "type": "string",
+            "title": "Trading Date",
+            "description": "Exchange-local trading date (YYYY-MM-DD)."
+          },
+          "close": {
+            "type": "number",
+            "title": "Close",
+            "description": "Closing price."
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open",
+            "description": "Opening price (optional)."
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High",
+            "description": "Highest price (optional)."
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low",
+            "description": "Lowest price (optional)."
+          },
+          "volume": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume",
+            "description": "Volume (optional)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "trading_date",
+          "close"
+        ],
+        "title": "PriceObservationSchema",
+        "description": "A single price observation for a comparison series."
+      },
       "ProviderClassification": {
         "properties": {
           "asset_id": {
@@ -2171,6 +3300,104 @@
         ],
         "title": "ProviderClassification",
         "description": "A provenance-tracked provider classification for an asset.\n\nAttributes:\n    asset_id: Canonical asset ID.\n    scheme: Classification category ('exchange'|'country'|'currency'|'sector'|'industry').\n    value: Classification value (e.g. 'TSX', 'CAD').\n    provider: Source provider (e.g. 'yfinance').\n    provenance: How this classification was derived.\n    updated_at: ISO 8601 UTC timestamp."
+      },
+      "RollingCorrelationSchema": {
+        "properties": {
+          "dates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dates",
+            "description": "Trading dates for each window."
+          },
+          "asset_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Asset Ids",
+            "description": "Asset IDs in matrix order."
+          },
+          "entries": {
+            "items": {
+              "items": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Per-date correlation matrices."
+          }
+        },
+        "type": "object",
+        "required": [
+          "dates",
+          "asset_ids",
+          "entries"
+        ],
+        "title": "RollingCorrelationSchema",
+        "description": "Rolling pairwise Pearson correlation over time."
+      },
+      "SeriesMetadataSchema": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency",
+            "description": "Currency code (e.g. 'USD', 'CAD')."
+          },
+          "exchange": {
+            "type": "string",
+            "title": "Exchange",
+            "description": "Exchange name (e.g. 'NYSE', 'TSX').",
+            "default": ""
+          },
+          "snapshot_date": {
+            "type": "string",
+            "title": "Snapshot Date",
+            "description": "Snapshot date (YYYY-MM-DD).",
+            "default": ""
+          },
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id",
+            "description": "Dataset identifier.",
+            "default": "yfinance-eq-ohlcv"
+          },
+          "frequency": {
+            "type": "string",
+            "title": "Frequency",
+            "description": "Observation frequency.",
+            "default": "1d"
+          },
+          "price_adjustment": {
+            "type": "string",
+            "title": "Price Adjustment",
+            "description": "Price adjustment type.",
+            "default": "split_and_dividend_adjusted"
+          }
+        },
+        "type": "object",
+        "title": "SeriesMetadataSchema",
+        "description": "Per-series metadata for comparison."
       },
       "Tag": {
         "properties": {
@@ -2327,6 +3554,118 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WorkspaceCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/WorkspaceLayout"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "layout"
+        ],
+        "title": "WorkspaceCreate",
+        "description": "Request body for creating a workspace."
+      },
+      "WorkspaceLayout": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "title": "Schema Version",
+            "description": "Schema version \u2014 must be 1."
+          },
+          "type": {
+            "type": "string",
+            "title": "Type",
+            "default": "stack"
+          },
+          "columns": {
+            "type": "integer",
+            "maximum": 2.0,
+            "minimum": 1.0,
+            "title": "Columns"
+          },
+          "panels": {
+            "items": {
+              "$ref": "#/components/schemas/Panel"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Panels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "columns",
+          "panels"
+        ],
+        "title": "WorkspaceLayout",
+        "description": "Workspace layout with ordered panels in 1- or 2-column stack."
+      },
+      "WorkspaceUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "New name."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "New description."
+          },
+          "layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceLayout"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New layout (optional)."
+          }
+        },
+        "type": "object",
+        "title": "WorkspaceUpdate",
+        "description": "Request body for updating a workspace."
       }
     }
   }

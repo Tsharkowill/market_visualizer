@@ -362,7 +362,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 **Acceptance criteria:** Golden test suite passes for all 6 primitives including warmup, flat-series, zero/negative-price, and invalid-window edge cases; zero `NaN`/`Inf` outputs; functions import and run without FastAPI.
 
 ### MV-016 — Add cross-asset comparison foundation
-**Status:** TODO  
+**Status:** DONE  
 **Dependencies:** MV-015, MV-012
 
 **Goal:** Compare 2–10 canonical assets on aligned daily calendars with normalized performance and pairwise return correlations (`docs/DESIGN_M4_M6.md §6`).
@@ -386,7 +386,7 @@ Status values: `TODO`, `IN PROGRESS`, `BLOCKED`, `DONE`.
 ## Milestone 6 — Workspaces and interoperability
 
 ### MV-017 — Define versioned visualization/workspace configuration
-**Status:** TODO  
+**Status:** DONE
 **Dependencies:** MV-011, MV-009, MV-015, MV-016
 
 **Goal:** Persist versioned, validated visualization configurations and workspace layouts in SQLite (`docs/DESIGN_M4_M6.md §7`).

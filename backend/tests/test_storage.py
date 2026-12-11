@@ -136,6 +136,8 @@ def test_apply_migrations_with_custom_migration(tmp_path: Path) -> None:
     finally:
         if fake_sql.exists():
             fake_sql.unlink()
+            # Re-import to remove the deleted file from _MIGRATION_FILES.
+            importlib.reload(mig_mod)
 
 
 def test_get_migration_sql_001() -> None:
